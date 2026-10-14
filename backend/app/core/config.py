@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Client companies no longer use the system: AK operates everything and sends the results by WhatsApp.
     # Off = no company sign-up, login (password or Google), session or job posting. Code and data are kept.
     COMPANY_PORTAL_ENABLED: bool = False
+    # Account e-mails ("Esqueci minha senha") through Resend. Empty key = nothing is sent (the API still answers).
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = "AK Talent <nao-responda@aktalent.com.br>"
+    # Replies go to AK's contact address (empty = no Reply-To).
+    EMAIL_REPLY_TO: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

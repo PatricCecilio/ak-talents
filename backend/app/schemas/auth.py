@@ -21,6 +21,24 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(max_length=128)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class ResetPasswordResponse(MessageResponse):
+    # The login page of the account: /entrar/candidato, /recrutamento or /equipe.
+    login_path: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

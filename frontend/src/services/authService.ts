@@ -30,6 +30,16 @@ export async function authenticate(payload: LoginPayload): Promise<AuthResponse>
   })
 }
 
+/** "Esqueci minha senha": always the same answer, whether the account exists or not. */
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>('/auth/password/forgot', { method: 'POST', body: { email }, auth: false })
+}
+
+/** New password from the e-mail link; answers with the account's login page. */
+export function resetPassword(token: string, password: string): Promise<{ message: string; login_path: string }> {
+  return apiRequest<{ message: string; login_path: string }>('/auth/password/reset', { method: 'POST', body: { token, password }, auth: false })
+}
+
 /** Redirect flow: trades the one-time code the API put in the return URL for the session (the token never travels in a URL). */
 export async function exchangeGoogleCode(codigo: string): Promise<GoogleSignInResponse> {
   return apiRequest<GoogleSignInResponse>('/auth/google/codigo', { method: 'POST', body: { codigo }, auth: false })

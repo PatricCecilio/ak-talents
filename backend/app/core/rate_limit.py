@@ -12,6 +12,9 @@ RATE_LIMIT_MESSAGE = "Muitas tentativas. Aguarde alguns minutos e tente novament
 # across instances/cold starts. For a shared limit, point slowapi at Redis (e.g. Upstash) via storage_uri.
 LOGIN_LIMIT = "5/minute;30/hour"
 REGISTER_LIMIT = "10/hour"
+# "Esqueci minha senha": e-mails per IP (the service also limits per account, in the database).
+PASSWORD_FORGOT_LIMIT = "5/hour"
+PASSWORD_RESET_LIMIT = "10/hour"
 # Generous on purpose: many mobile users share one public IP (carrier-grade NAT).
 PUBLIC_APPLICATION_LIMIT = "10/hour;30/day"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.

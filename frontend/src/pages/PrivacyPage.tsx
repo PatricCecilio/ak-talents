@@ -141,6 +141,10 @@ export function PrivacyPage() {
                 carrega fontes do Google Fonts, o que faz seu navegador se conectar aos servidores do Google.
               </>,
               <>
+                <strong>Resend:</strong> envia os e-mails da sua conta, como o link de "Esqueci minha senha" e o aviso de senha
+                alterada. Recebe só o seu e-mail e o texto da mensagem.
+              </>,
+              <>
                 <strong>Vercel Web Analytics:</strong> recebe os dados de navegação das páginas públicas descritos acima, sem
                 cookies e sem identificar o visitante, só para gerar as estatísticas de visitas da AK Talent.
               </>,

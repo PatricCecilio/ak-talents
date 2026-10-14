@@ -269,7 +269,8 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0015_panel_data")
+        self.assertEqual(HEAD_REVISION, "0016_password_reset")
+        self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
 
 
 class PipelineMigrationTestCase(TempSqliteDatabaseTestCase):

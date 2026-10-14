@@ -3,19 +3,24 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core import messages
-from app.core.rate_limit import LOGIN_LIMIT, REGISTER_LIMIT, limiter
+from app.core.rate_limit import LOGIN_LIMIT, PASSWORD_FORGOT_LIMIT, PASSWORD_RESET_LIMIT, REGISTER_LIMIT, limiter
 from app.database.session import get_db
 from app.schemas.auth import (
+    ForgotPasswordRequest,
     GoogleCodeRequest,
     GoogleConsentRequest,
     GoogleSignInRequest,
     GoogleSignInResponse,
     LoginRequest,
+    MessageResponse,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     TokenResponse,
 )
 from app.services.auth_service import ConsentRequiredError, authenticate_user, google_sign_in, register_user
 from app.services.google_redirect_service import complete_with_consent, exchange_session_code, handle_google_redirect
+from app.services.password_reset_service import request_password_reset, reset_password
 
 router = APIRouter()
 
@@ -30,6 +35,21 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
 @limiter.limit(LOGIN_LIMIT)
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
     return authenticate_user(db, payload)
+
+
+@router.post("/password/forgot", response_model=MessageResponse)
+@limiter.limit(PASSWORD_FORGOT_LIMIT)
+def forgot_password(request: Request, payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Always the same answer, whether the account exists or not (the e-mail goes only when it applies)."""
+    request_password_reset(db, str(payload.email))
+    return MessageResponse(message=messages.PASSWORD_RESET_REQUESTED)
+
+
+@router.post("/password/reset", response_model=ResetPasswordResponse)
+@limiter.limit(PASSWORD_RESET_LIMIT)
+def set_new_password(request: Request, payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    path = reset_password(db, payload.token, payload.password)
+    return ResetPasswordResponse(message=messages.PASSWORD_RESET_DONE, login_path=path)
 
 
 @router.post("/google", response_model=GoogleSignInResponse)

@@ -11,6 +11,7 @@ import { authenticate, startSession } from '../services/authService'
 import { COMPANY_CLOSED_PATH, COMPANY_PORTAL_CLOSED_MESSAGE, isCompanyPortalEnabled } from '../services/companyPortal'
 import { googleErrorMessage, isGoogleLoginEnabled } from '../services/googleIdentity'
 import { DOOR_COPY, LOGIN_CHOOSER_PATH, decideAfterLogin, isStaffDoor, returnPathAfterLogin, type LoginDoor } from '../services/loginDoors'
+import { forgotPasswordLink } from '../services/passwordReset'
 
 const linkClass = 'font-bold text-brand-700 underline underline-offset-2 hover:text-brand-600'
 
@@ -109,6 +110,11 @@ export function LoginDoorPage({ door }: { door: LoginDoor }) {
           autoComplete="current-password"
           onChange={(value) => updateField('password', value)}
         />
+        {forgotPasswordLink(door) ? (
+          <Link to={forgotPasswordLink(door) ?? ''} className={`-mt-3 w-fit text-sm ${linkClass}`}>
+            Esqueci minha senha
+          </Link>
+        ) : null}
 
         <Button type="submit" isLoading={isLoading} className="mt-2 h-12">
           Entrar

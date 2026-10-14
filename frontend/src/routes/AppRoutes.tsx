@@ -12,12 +12,14 @@ import { CompanyPage } from '../pages/CompanyPage'
 import { HomePage, RecruitmentSolutionPage } from '../pages/HomePage'
 import { JobDetailPage } from '../pages/JobDetailPage'
 import { JobsPage } from '../pages/JobsPage'
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
 import { GoogleReturnPage } from '../pages/GoogleReturnPage'
 import { LoginChooserPage } from '../pages/LoginChooserPage'
 import { LoginDoorPage } from '../pages/LoginDoorPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PrivacyPage } from '../pages/PrivacyPage'
 import { RegisterPage } from '../pages/RegisterPage'
+import { ResetPasswordPage } from '../pages/ResetPasswordPage'
 import { legacyPanelPath } from '../panel/panelFormat'
 
 // The team panel is its own chunk: the public site never downloads it.
@@ -96,6 +98,9 @@ export function AppRoutes() {
           <Route path="/equipe" element={<LoginDoorPage key="equipe" door="equipe" />} />
           {/* Recruiters' login: same rules as /equipe (no menu link, noindex). */}
           <Route path="/recrutamento" element={<LoginDoorPage key="recrutamento" door="recrutamento" />} />
+          {/* Password recovery (candidates and the AK team; noindex). */}
+          <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
+          <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
           <Route path="/login" element={<LegacyLoginRedirect />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route

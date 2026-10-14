@@ -320,6 +320,42 @@ O painel da equipe (admin e recrutadoras) fica em `/painel`; os endereços antig
 
 ---
 
+## I) Recuperar senha (e-mails pelo Resend), migração 0016
+
+"Esqueci minha senha" em `/entrar/candidato`, `/recrutamento` e `/equipe` → e-mail com link de uso único, válido por 30 minutos → `/redefinir-senha`. A resposta é sempre a mesma, exista ou não a conta (até 5 pedidos por hora por IP e 3 e-mails por hora por conta). Ao salvar, todas as sessões abertas são encerradas e chega um aviso "Sua senha foi alterada". Conta que só entra com o Google recebe a orientação de usar o botão do Google, sem link.
+
+### I1. Resend (uma vez)
+
+1. Crie a conta em resend.com e, em **Domains → Add Domain**, adicione `aktalent.com.br` com a região **São Paulo (sa-east-1)**.
+2. No domínio, desligue **Click tracking** e **Open tracking** (o link do e-mail não pode ser reescrito).
+3. O Resend mostra os registros DNS (DKIM em `resend._domainkey`, MX e SPF no subdomínio `send`). Cadastre-os na Vercel (I2) e clique em **Verify**.
+4. Em **API Keys → Create API Key**: permissão **Sending access**, só para `aktalent.com.br`. Não cole a chave em lugar nenhum além da Vercel (I3).
+
+### I2. DNS na Vercel (Domains → aktalent.com.br)
+
+Copie do Resend o nome, o tipo e o valor de cada registro (os valores são da sua conta). Todos ficam em `resend._domainkey` ou em `send`: o MX e o SPF da raiz (ImprovMX) **não mudam**; não edite nem apague os registros `mx1`/`mx2.improvmx.com` e `v=spf1 include:spf.improvmx.com ~all`. Opcional e recomendado: TXT `_dmarc` com `v=DMARC1; p=none;`.
+
+### I3. Variáveis (projeto ak-talent-api, Production)
+
+- `RESEND_API_KEY`: a chave do I1 (sensível; o padrão da Vercel).
+- `EMAIL_FROM`: `AK Talent <nao-responda@aktalent.com.br>` (pública, `--no-sensitive`).
+- `EMAIL_REPLY_TO`: o e-mail de contato da AK que recebe as respostas (pública, `--no-sensitive`).
+
+Sem `RESEND_API_KEY` a API continua respondendo igual, mas nenhum e-mail sai (o log registra só que o envio foi pulado).
+
+### I4. Banco e deploy
+
+A migração `0016_password_reset` (só cria a tabela `password_reset_tokens`) precisa estar aplicada **antes** do deploy da API que traz `/auth/password/*` (`backend/scripts/migrar-producao.ps1`, seção A5).
+
+### I5. Conferir
+
+- `/entrar/candidato` → **Esqueci minha senha** → e-mail de uma conta de teste → chega "Crie uma nova senha · AK Talent" de `nao-responda@aktalent.com.br`; responder vai para o e-mail de contato.
+- O link abre `/redefinir-senha` (o `#token` some da barra); nova senha → volta ao login com "Senha alterada"; o mesmo link não funciona de novo; sessões abertas em outro aparelho caem.
+- E-mail sem conta: mesma mensagem, nenhum e-mail.
+- Se o e-mail não chegar: Resend → **Emails/Logs** e Vercel → ak-talent-api → **Logs**.
+
+---
+
 ## Checklist antes de divulgar
 
 - [ ] `/health` da API responde `ok` e a região da função é `gru1`; banco Neon em São Paulo.
