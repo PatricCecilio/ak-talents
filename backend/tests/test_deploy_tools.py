@@ -269,8 +269,40 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0016_password_reset")
+        self.assertEqual(HEAD_REVISION, "0017_resume_files")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
+        self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
+
+    def test_database_at_0016_gets_resume_file_columns_and_keeps_candidates(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        resume_columns = ("resume_file_key", "resume_file_name", "resume_file_type", "resume_file_size", "resume_file_uploaded_at")
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            # Tables as they were at 0016.
+            connection.execute("drop table resume_uploads")
+            for column in resume_columns:
+                connection.execute(f"alter table candidates drop column {column}")
+            connection.execute(
+                "insert into candidates (id, full_name, resume_url, created_at) "
+                "values (1, 'Ana', 'https://drive.google.com/cv-ana', '2026-09-01 10:00:00')"
+            )
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0016_password_reset')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        self.assertTrue(set(resume_columns) <= self.columns("candidates"))
+        # The résumé link stays; the new columns start empty.
+        self.assertEqual(
+            self.query("select full_name, resume_url, resume_file_key, resume_file_type from candidates"),
+            [("Ana", "https://drive.google.com/cv-ana", None, None)],
+        )
+        self.assertEqual(
+            self.columns("resume_uploads"),
+            {"id", "candidate_id", "storage_key", "file_name", "declared_size", "status", "created_at"},
+        )
+        self.assertEqual(self.query("select version_num from alembic_version"), [("0017_resume_files",)])
 
 
 class PipelineMigrationTestCase(TempSqliteDatabaseTestCase):

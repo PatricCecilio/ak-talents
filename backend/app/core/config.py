@@ -46,6 +46,15 @@ class Settings(BaseSettings):
     EMAIL_FROM: str = "AK Talent <nao-responda@aktalent.com.br>"
     # Replies go to AK's contact address (empty = no Reply-To).
     EMAIL_REPLY_TO: str = ""
+    # Résumé files (PDF, DOC, DOCX, JPG, PNG) in a private S3-compatible bucket (Cloudflare R2). Empty keys = upload
+    # off (the API answers 503 and the site hides the button); the résumé link field keeps working.
+    STORAGE_ENDPOINT_URL: str = ""
+    STORAGE_BUCKET: str = ""
+    STORAGE_REGION: str = "auto"
+    STORAGE_ACCESS_KEY_ID: str = ""
+    STORAGE_SECRET_ACCESS_KEY: str = ""
+    # Upload requests per candidate per hour (counted in the database, so it holds across serverless instances).
+    RESUME_UPLOADS_PER_HOUR: int = 10
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -88,6 +97,18 @@ class Settings(BaseSettings):
     @cached_property
     def cors_origin_regex(self) -> str | None:
         return self.BACKEND_CORS_ORIGIN_REGEX.strip() or None
+
+    @property
+    def resume_storage_enabled(self) -> bool:
+        return all(
+            value.strip()
+            for value in (
+                self.STORAGE_ENDPOINT_URL,
+                self.STORAGE_BUCKET,
+                self.STORAGE_ACCESS_KEY_ID,
+                self.STORAGE_SECRET_ACCESS_KEY,
+            )
+        )
 
     @cached_property
     def should_create_tables_on_startup(self) -> bool:

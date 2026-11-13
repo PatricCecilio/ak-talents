@@ -450,6 +450,27 @@ Sem as chaves, o envio de arquivo fica desligado: a API responde que não está 
 
 No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o token **dev**.
 
+### J7. Banco e deploy (nesta ordem)
+
+1. **Migrações:** a `0016_password_reset` (recuperação de senha) e a `0017_resume_files` precisam estar aplicadas **antes** do deploy da API que traz `/candidates/me/resume/*` (`backend/scripts/migrar-producao.ps1`, seção A5; o `upgrade head` aplica as duas). Confira antes e depois com `backend/scripts/ver-versao-producao.ps1`. A 0017 só acrescenta: em `candidates`, `resume_file_key`, `resume_file_name`, `resume_file_type`, `resume_file_size` e `resume_file_uploaded_at` (todas opcionais), e a tabela `resume_uploads` (cada envio; também conta o limite por hora). O `resume_url` (link do currículo) não muda.
+2. **Variáveis** (J6) e **redeploy** do `ak-talent-api`. A API passa a precisar de `boto3` e `pillow` (já no `requirements.txt`).
+3. A **Política de Privacidade** precisa citar a Cloudflare antes de o envio ser aberto aos candidatos (etapa 4 do currículo).
+
+### J8. Conferir
+
+- `GET /candidates/me` (logado como candidato de teste) traz `"resume_upload_enabled": true`.
+- Enviar um PDF pelo site → aparece no perfil; **R2 → aktalent-curriculos → Objects** mostra o arquivo em `resumes/<id do candidato>/` e nada sobra em `pending/`.
+- "Ver currículo" baixa o arquivo; o mesmo link, depois de 5 minutos, responde erro (expirado).
+- Abrir o endereço do objeto sem assinatura (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com/aktalent-curriculos/...`) é recusado.
+- Um `.txt` renomeado para `.pdf` é recusado com "Não reconhecemos este arquivo..." e não fica no bucket.
+
+### J9. Limites e exclusão
+
+- Até 5 MB por arquivo; 10 envios por hora por candidato (`RESUME_UPLOADS_PER_HOUR`) e 20 por hora por IP.
+- Fotos (JPG/PNG) são regravadas sem EXIF (câmera, data, localização GPS), na posição certa.
+- Trocar o arquivo apaga o anterior. Remover apaga o arquivo e mantém o link do currículo.
+- A exclusão LGPD (`/painel`, candidato → Excluir dados) apaga **todos** os arquivos do candidato no bucket (`resumes/<id>/` e `pending/<id>/`) e os registros de envio. Se o bucket não responder, a exclusão para com erro e **nada** é excluído; tente de novo.
+
 ---
 
 ## Checklist antes de divulgar

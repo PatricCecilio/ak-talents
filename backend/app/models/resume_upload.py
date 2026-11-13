@@ -1,0 +1,29 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database.session import Base
+
+
+class ResumeUpload(Base):
+    """One résumé upload attempt (migration 0017).
+
+    The browser sends the file straight to the bucket, under pending/ (Vercel accepts at most 4.5 MB per request).
+    The API then checks the real file type and moves it to resumes/ (status "confirmed") or deletes it ("rejected").
+    Rows also count towards the per-hour limit, so the limit holds across serverless instances. A bucket rule deletes
+    whatever is left in pending/ after one day.
+    """
+
+    __tablename__ = "resume_uploads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"), index=True, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    declared_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    # pending -> confirmed | rejected
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True, nullable=False
+    )

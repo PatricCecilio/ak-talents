@@ -108,6 +108,52 @@ class CandidateProfileRead(BaseModel):
     linkedin_url: str | None = None
     portfolio_url: str | None = None
     resume_url: str | None = None
+    # The uploaded file (never its storage key or a URL: opening it asks for a short-lived link).
+    resume_file: "ResumeFileRead | None" = None
+    # False when the bucket is not configured: the site hides the upload button.
+    resume_upload_enabled: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ResumeFileRead(BaseModel):
+    name: str
+    type: Literal["pdf", "doc", "docx", "jpg", "png"]
+    size: int
+    uploaded_at: datetime | None = None
+
+
+class ResumeUploadStart(BaseModel):
+    """Step 1: the candidate says which file is coming (name and size in bytes)."""
+
+    file_name: str = Field(min_length=1, max_length=255)
+    size: int = Field(ge=0)
+
+
+class ResumeUploadTicket(BaseModel):
+    """Step 2: the browser sends the file with method/headers to upload_url (straight to the bucket)."""
+
+    upload_id: int
+    upload_url: str
+    method: Literal["PUT"] = "PUT"
+    headers: dict[str, str]
+    expires_in: int
+    max_bytes: int
+
+
+class ResumeUploadConfirm(BaseModel):
+    """Step 3: the API checks the file that arrived and keeps it (or deletes it)."""
+
+    upload_id: int
+
+
+class ResumeLink(BaseModel):
+    """A link that opens (downloads) the file for a few minutes. Ask again when it expires."""
+
+    url: str
+    expires_in: int
+    file_name: str
+
+
+CandidateProfileRead.model_rebuild()

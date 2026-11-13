@@ -17,6 +17,9 @@ PASSWORD_FORGOT_LIMIT = "5/hour"
 PASSWORD_RESET_LIMIT = "10/hour"
 # Generous on purpose: many mobile users share one public IP (carrier-grade NAT).
 PUBLIC_APPLICATION_LIMIT = "10/hour;30/day"
+# Résumé file: per IP here; per candidate (RESUME_UPLOADS_PER_HOUR) in the database.
+RESUME_UPLOAD_LIMIT = "20/hour"
+RESUME_LINK_LIMIT = "60/hour"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.
 PUBLIC_SCREENING_LIMIT = "30/minute"
 

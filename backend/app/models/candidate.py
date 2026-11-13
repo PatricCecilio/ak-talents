@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -27,6 +27,13 @@ class Candidate(Base):
     linkedin_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     portfolio_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     resume_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Migration 0017: the uploaded résumé file (private bucket; opened only through a short-lived signed link).
+    # resume_file_key is the object key in the bucket, never a public URL. resume_file_type: pdf, doc, docx, jpg, png.
+    resume_file_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resume_file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resume_file_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    resume_file_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resume_file_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Migration 0015. source: "site" (public form), "conta" (account) or "manual" (registered by AK).
     source: Mapped[str | None] = mapped_column(String(30), nullable=True)
     # Manual registration: who registered and when the candidate's authorization was recorded.

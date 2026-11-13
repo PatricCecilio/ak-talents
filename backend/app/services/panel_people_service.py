@@ -45,6 +45,7 @@ from app.services.admin_service import candidate_is_active
 from app.services.identity_service import normalize_email, normalize_phone
 from app.services.panel_service import PAGE_SIZE, as_utc, job_counts, month_start_utc, now_utc
 from app.services.pipeline_service import record_initial_stage
+from app.services.resume_service import erase_candidate_files
 
 SOURCE_LABELS = {"site": "Formulário do site", "conta": "Conta no site", "manual": "Cadastro manual pela AK"}
 MANUAL_NOTE = "Cadastro manual pela AK."
@@ -280,10 +281,10 @@ def refer_to_job(db: Session, actor: User, application_id: int, job_id: int) -> 
 # --- LGPD erasure ----------------------------------------------------------------------------------------------------
 
 
-def _delete_resume_files(candidate: Candidate) -> int:
-    """Removes stored résumé files. The site does not store files today (only a link, cleared below), so there is
-    nothing to delete; if file upload is added, delete the stored file(s) here and return how many were removed."""
-    return 0
+def _delete_resume_files(db: Session, candidate: Candidate) -> int:
+    """Deletes the stored résumé files (and their upload records) before anything else changes: if the bucket cannot
+    be reached, the erasure stops with an error and nothing is erased. Returns how many files were deleted."""
+    return erase_candidate_files(db, candidate)
 
 
 def erase_candidate_data(db: Session, actor: User, candidate_id: int, confirmation: str) -> ErasureResponse:
@@ -291,7 +292,7 @@ def erase_candidate_data(db: Session, actor: User, candidate_id: int, confirmati
     if confirmation.strip().lower() != _name(candidate).strip().lower():
         raise _unprocessable(messages.ERASURE_CONFIRMATION_MISMATCH)
 
-    files_deleted = _delete_resume_files(candidate)
+    files_deleted = _delete_resume_files(db, candidate)
     for field in (
         "email",
         "phone",

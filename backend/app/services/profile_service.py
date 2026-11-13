@@ -7,6 +7,8 @@ from app.models.company import Company
 from app.models.user import User, UserRole
 from app.schemas.candidate import CandidateProfileRead, CandidateProfileUpdate
 from app.schemas.company import CompanyProfileRead, CompanyProfileUpdate
+from app.services import resume_storage
+from app.services.resume_service import resume_file_read
 
 
 def _require_candidate(current_user: User) -> None:
@@ -38,6 +40,8 @@ def _candidate_to_read(candidate: Candidate) -> CandidateProfileRead:
         linkedin_url=candidate.linkedin_url,
         portfolio_url=candidate.portfolio_url,
         resume_url=candidate.resume_url,
+        resume_file=resume_file_read(candidate),
+        resume_upload_enabled=resume_storage.upload_enabled(),
         created_at=candidate.created_at,
     )
 

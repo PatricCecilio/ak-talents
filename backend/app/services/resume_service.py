@@ -1,0 +1,261 @@
+"""Résumé as a file: upload (straight to the private bucket), check, replace, remove, open and erase.
+
+Flow (Vercel takes at most 4.5 MB per request, so the file never passes through the API):
+1. start_upload: checks the extension, the size (up to 5 MB) and the per-hour limit, records the attempt and answers
+   with a signed upload link valid for 5 minutes, bound to that exact size and Content-Type, under pending/.
+2. The browser sends the file to the bucket.
+3. confirm_upload: reads what arrived, checks the REAL type by its bytes, removes the metadata of photos and stores
+   it under resumes/<candidate>/. The previous file is deleted. A rejected file is deleted at once.
+
+Files are opened only through a link signed on the spot, valid for 5 minutes, that downloads the file. The bucket
+keys always start with pending/<candidate id>/ or resumes/<candidate id>/, so erasing a candidate deletes both
+prefixes whole (including any file a failed replacement may have left behind).
+"""
+
+import logging
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import HTTPException, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core import messages
+from app.core.config import settings
+from app.models.candidate import Candidate
+from app.models.resume_upload import ResumeUpload
+from app.models.user import User, UserRole
+from app.schemas.candidate import ResumeFileRead, ResumeLink, ResumeUploadStart, ResumeUploadTicket
+from app.services import resume_storage
+from app.services.resume_files import (
+    IMAGE_TYPES,
+    KINDS,
+    MAX_RESUME_BYTES,
+    InvalidResumeFile,
+    detect_kind,
+    kind_for_file_name,
+    safe_file_name,
+    strip_image_metadata,
+)
+from app.services.resume_storage import ObjectTooLarge, ResumeStorage, StorageError
+
+logger = logging.getLogger(__name__)
+
+UPLOAD_LINK_SECONDS = 5 * 60
+DOWNLOAD_LINK_SECONDS = 5 * 60
+# After this, an upload that was never confirmed cannot be confirmed any more (the bucket rule deletes it later).
+CONFIRM_WINDOW = timedelta(minutes=30)
+FILE_COLUMNS = ("resume_file_key", "resume_file_name", "resume_file_type", "resume_file_size", "resume_file_uploaded_at")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)  # SQLite returns naive UTC
+
+
+def _error(code: int, detail: str) -> HTTPException:
+    return HTTPException(status_code=code, detail=detail)
+
+
+def _storage() -> ResumeStorage:
+    storage = resume_storage.get_resume_storage()
+    if storage is None:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_UPLOAD_UNAVAILABLE)
+    return storage
+
+
+def _own_candidate(db: Session, user: User) -> Candidate:
+    if user.role != UserRole.candidate.value:
+        raise _error(status.HTTP_403_FORBIDDEN, messages.CANDIDATES_ONLY)
+    candidate = db.query(Candidate).filter(Candidate.user_id == user.id).first()
+    if candidate is None:
+        candidate = Candidate(user_id=user.id, full_name=user.name, source="conta")
+        db.add(candidate)
+        db.flush()
+    return candidate
+
+
+def _token() -> str:
+    return secrets.token_urlsafe(18)
+
+
+def resume_file_read(candidate: Candidate) -> ResumeFileRead | None:
+    if not candidate.resume_file_key or candidate.resume_file_type not in KINDS:
+        return None
+    return ResumeFileRead(
+        name=candidate.resume_file_name or f"curriculo.{KINDS[candidate.resume_file_type].extension}",
+        type=candidate.resume_file_type,
+        size=candidate.resume_file_size or 0,
+        uploaded_at=candidate.resume_file_uploaded_at,
+    )
+
+
+def _clear_file(candidate: Candidate) -> None:
+    for column in FILE_COLUMNS:
+        setattr(candidate, column, None)
+
+
+def _delete_quietly(storage: ResumeStorage, key: str | None) -> None:
+    """Best effort: a key left behind is removed with the candidate's prefix on erasure (or by the pending/ rule)."""
+    if not key:
+        return
+    try:
+        storage.delete(key)
+    except StorageError:
+        logger.warning("Résumé file could not be deleted now (it will go with the candidate's prefix on erasure).")
+
+
+# --- candidate -------------------------------------------------------------------------------------------------------
+
+
+def start_upload(db: Session, user: User, payload: ResumeUploadStart) -> ResumeUploadTicket:
+    storage = _storage()
+    kind = kind_for_file_name(payload.file_name)
+    if kind is None:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_INVALID_EXTENSION)
+    if payload.size <= 0:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_EMPTY)
+    if payload.size > MAX_RESUME_BYTES:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_TOO_LARGE)
+
+    candidate = _own_candidate(db, user)
+    recent = (
+        db.query(func.count(ResumeUpload.id))
+        .filter(ResumeUpload.candidate_id == candidate.id, ResumeUpload.created_at >= _now() - timedelta(hours=1))
+        .scalar()
+    )
+    if recent >= settings.RESUME_UPLOADS_PER_HOUR:
+        raise _error(status.HTTP_429_TOO_MANY_REQUESTS, messages.RESUME_UPLOAD_LIMIT)
+
+    upload = ResumeUpload(
+        candidate_id=candidate.id,
+        storage_key=f"pending/{candidate.id}/{_token()}.{kind.extension}",
+        file_name=safe_file_name(payload.file_name, kind),
+        declared_size=payload.size,
+        status="pending",
+    )
+    db.add(upload)
+    db.commit()
+    signed = storage.signed_upload(upload.storage_key, kind.content_type, payload.size, UPLOAD_LINK_SECONDS)
+    return ResumeUploadTicket(
+        upload_id=upload.id,
+        upload_url=signed.url,
+        headers=signed.headers,
+        expires_in=UPLOAD_LINK_SECONDS,
+        max_bytes=MAX_RESUME_BYTES,
+    )
+
+
+def _reject(db: Session, storage: ResumeStorage, upload: ResumeUpload, detail: str) -> HTTPException:
+    _delete_quietly(storage, upload.storage_key)
+    upload.status = "rejected"
+    db.commit()
+    return _error(status.HTTP_422_UNPROCESSABLE_ENTITY, detail)
+
+
+def confirm_upload(db: Session, user: User, upload_id: int) -> ResumeFileRead:
+    storage = _storage()
+    candidate = _own_candidate(db, user)
+    upload = (
+        db.query(ResumeUpload)
+        .filter(ResumeUpload.id == upload_id, ResumeUpload.candidate_id == candidate.id, ResumeUpload.status == "pending")
+        .first()
+    )
+    if upload is None or _now() - _as_utc(upload.created_at) > CONFIRM_WINDOW:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_UPLOAD_EXPIRED)
+
+    try:
+        data = storage.read(upload.storage_key, MAX_RESUME_BYTES)
+    except ObjectTooLarge:
+        raise _reject(db, storage, upload, messages.RESUME_TOO_LARGE) from None
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+    if data is None:
+        # Not there (yet): the attempt stays pending, so the candidate can send it again within the window.
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_NOT_RECEIVED)
+    if not data:
+        raise _reject(db, storage, upload, messages.RESUME_EMPTY)
+
+    kind = detect_kind(data)
+    if kind is None:
+        raise _reject(db, storage, upload, messages.RESUME_INVALID_FILE)
+    if kind.type in IMAGE_TYPES:
+        try:
+            data = strip_image_metadata(data, kind)
+        except InvalidResumeFile:
+            raise _reject(db, storage, upload, messages.RESUME_INVALID_FILE) from None
+
+    final_key = f"resumes/{candidate.id}/{_token()}.{kind.extension}"
+    try:
+        storage.write(final_key, data, kind.content_type)
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+
+    previous_key = candidate.resume_file_key
+    candidate.resume_file_key = final_key
+    candidate.resume_file_name = safe_file_name(upload.file_name, kind)
+    candidate.resume_file_type = kind.type
+    candidate.resume_file_size = len(data)
+    candidate.resume_file_uploaded_at = _now()
+    upload.status = "confirmed"
+    db.commit()
+
+    _delete_quietly(storage, upload.storage_key)
+    if previous_key and previous_key != final_key:
+        _delete_quietly(storage, previous_key)
+    return resume_file_read(candidate)
+
+
+def remove_own_resume(db: Session, user: User) -> None:
+    candidate = _own_candidate(db, user)
+    if not candidate.resume_file_key:
+        raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
+    storage = _storage()
+    try:
+        storage.delete(candidate.resume_file_key)
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+    _clear_file(candidate)
+    db.commit()
+
+
+def signed_link_for(candidate: Candidate) -> ResumeLink:
+    """A 5-minute download link to the candidate's file. Callers check who may open it before calling this."""
+    file = resume_file_read(candidate)
+    if file is None:
+        raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
+    storage = _storage()
+    url = storage.signed_download(
+        candidate.resume_file_key, file.name, KINDS[file.type].content_type, DOWNLOAD_LINK_SECONDS
+    )
+    return ResumeLink(url=url, expires_in=DOWNLOAD_LINK_SECONDS, file_name=file.name)
+
+
+def own_resume_link(db: Session, user: User) -> ResumeLink:
+    return signed_link_for(_own_candidate(db, user))
+
+
+# --- LGPD erasure ----------------------------------------------------------------------------------------------------
+
+
+def erase_candidate_files(db: Session, candidate: Candidate) -> int:
+    """Deletes every file of the candidate in the bucket (current, replaced and pending) and the upload records
+    (they hold file names). Returns how many files were deleted. Raises 503 and changes nothing in the database if
+    the bucket cannot be reached, so the erasure is never reported as done while a file is still stored."""
+    storage = resume_storage.get_resume_storage()
+    deleted = 0
+    if storage is None:
+        if candidate.resume_file_key:
+            raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.ERASURE_FILES_FAILED)
+    else:
+        try:
+            for prefix in (f"resumes/{candidate.id}/", f"pending/{candidate.id}/"):
+                deleted += storage.delete_prefix(prefix)
+        except StorageError:
+            raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.ERASURE_FILES_FAILED) from None
+    db.query(ResumeUpload).filter(ResumeUpload.candidate_id == candidate.id).delete(synchronize_session=False)
+    _clear_file(candidate)
+    return deleted
