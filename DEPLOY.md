@@ -91,6 +91,8 @@ Use a connection string **direta** da Neon: **console.neon.tech → (projeto) �
 
 Use o script (pede a string **oculta**, mostra só host e banco, pede confirmação e apaga a variável no final):
 
+> **Trava de região:** os três scripts (`migrar-producao.ps1`, `ver-versao-producao.ps1`, `criar-admin.ps1`) conferem se o host contém `sa-east-1` (a região da produção). Se não contiver, mostram um aviso em vermelho e só seguem se você digitar `PRODUCAO` (exatamente assim, em maiúsculas); qualquer outra resposta cancela. Banco de desenvolvimento em outra região: a resposta certa é cancelar.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\Projetos\ak-talent\backend\scripts\migrar-producao.ps1
 ```
@@ -114,6 +116,12 @@ Remove-Item Env:DATABASE_URL
 A variável do terminal tem prioridade sobre o `backend/.env` local; mesmo assim, só migre se o "Destino" for a Neon.
 
 Banco vazio → "Banco criado do zero e marcado na versão mais recente." Banco existente → "Banco atualizado (alembic upgrade head)."
+
+**Só conferir a versão do banco** (sem migrar): o script abaixo pede a string oculta do mesmo jeito, mostra só host e banco, roda apenas `SELECT version_num FROM alembic_version` numa transação somente leitura, compara com as migrações do código da pasta e apaga a variável no final. Não altera nada no banco.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\Projetos\ak-talent\backend\scripts\ver-versao-producao.ps1
+```
 
 Se a senha do banco for trocada na Neon, a integração da Vercel atualizou `DATABASE_URL` e `DATABASE_URL_UNPOOLED` sozinha no nosso caso (datas das variáveis mudaram junto); confirme com um `GET /jobs` depois do próximo deploy (200 = senha certa). Para migrações, copie a string direta **nova**.
 
@@ -353,6 +361,94 @@ A migração `0016_password_reset` (só cria a tabela `password_reset_tokens`) p
 - O link abre `/redefinir-senha` (o `#token` some da barra); nova senha → volta ao login com "Senha alterada"; o mesmo link não funciona de novo; sessões abertas em outro aparelho caem.
 - E-mail sem conta: mesma mensagem, nenhum e-mail.
 - Se o e-mail não chegar: Resend → **Emails/Logs** e Vercel → ak-talent-api → **Logs**.
+
+---
+
+## J) Currículo em arquivo (Cloudflare R2)
+
+Os currículos enviados (PDF, DOC, DOCX, JPG, PNG; até 5 MB) ficam num bucket **privado** do Cloudflare R2. Não existe link público: a API gera, na hora, um link temporário (5 minutos) só para o próprio candidato, o admin ou a recrutadora responsável por uma vaga em que ele se candidatou. Como a Vercel aceita no máximo 4,5 MB por requisição, o navegador envia o arquivo **direto para o R2** por um link de envio assinado; a API depois confere o tipo real do arquivo e o aprova (ou apaga). Os envios ficam primeiro em `pending/` e só os aprovados vão para a pasta definitiva.
+
+Plano gratuito do R2: 10 GB armazenados, 1 milhão de gravações e 10 milhões de leituras por mês, sem custo de saída. Confira os valores atuais na página de preços da Cloudflare.
+
+### J1. Conta e R2 (uma vez)
+
+1. Crie a conta em **dash.cloudflare.com** (use o e-mail da AK, com verificação em duas etapas ligada).
+2. No menu, **R2 Object Storage** → **Purchase R2 Plan / Enable R2**. A Cloudflare pede um cartão mesmo para o plano gratuito; nada é cobrado dentro dos limites acima.
+3. Anote o **Account ID** (aparece na página do R2, à direita). Ele forma o endpoint: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Não é segredo, mas também não precisa ir para o repositório.
+
+### J2. Buckets
+
+Crie dois buckets em **R2 → Create bucket**:
+
+| Bucket | Uso |
+|---|---|
+| `aktalent-curriculos` | produção |
+| `aktalent-curriculos-dev` | testes no seu computador (nunca use o de produção localmente) |
+
+Em cada um: **Location: Automatic**, **Default storage class: Standard**. Depois, em **Settings** do bucket:
+
+- **Public access → R2.dev subdomain**: deixe **Disabled** (é o padrão; não ative).
+- **Custom Domains**: não conecte nenhum domínio.
+
+Com isso o bucket só é acessível com chave ou link assinado.
+
+### J3. Tokens de acesso (um por bucket)
+
+**R2 → Manage R2 API Tokens** (ou **API → Manage API tokens**) → **Create API token**, uma vez para cada bucket:
+
+- **Token name**: `ak-talent-api-producao` (e `ak-talent-api-dev`).
+- **Permissions**: **Object Read & Write** (não use "Admin").
+- **Specify bucket(s)**: **Apply to specific buckets only** → só `aktalent-curriculos` (e, no outro token, só `aktalent-curriculos-dev`).
+- **TTL**: Forever (ou uma data, se quiser trocar periodicamente).
+
+A Cloudflare mostra **uma vez só** o **Access Key ID** e o **Secret Access Key**. O de produção vai direto para a Vercel (J6); não cole em chat, arquivo ou print. O de dev vai só no `backend/.env` local (que não vai para o Git). Se vazar: apague o token na Cloudflare, crie outro, troque na Vercel e faça redeploy.
+
+### J4. CORS (o navegador envia direto para o bucket)
+
+Bucket → **Settings → CORS Policy → Add CORS policy / Edit**, cole o JSON:
+
+`aktalent-curriculos`:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://www.aktalent.com.br", "https://aktalent.com.br"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+`aktalent-curriculos-dev`: o mesmo, com `"AllowedOrigins": ["http://localhost:5173", "http://127.0.0.1:5173"]`.
+
+Só `PUT` é liberado: abrir o currículo é um link normal (não passa por CORS).
+
+### J5. Regra para limpar `pending/`
+
+Bucket → **Settings → Object lifecycle rules → Add rule** (nos dois buckets):
+
+- **Rule name**: `apagar-pending`.
+- **Apply to**: prefixo `pending/` (com a barra).
+- **Delete uploaded objects**: depois de **1 day**.
+- **Abort incomplete multipart uploads**: depois de **1 day** (se a opção aparecer na mesma regra).
+
+Assim, um envio que não foi confirmado (o candidato fechou a página, o arquivo foi recusado e a remoção falhou) some sozinho em um dia. **Não** crie regra de expiração para o resto do bucket: os currículos aprovados só saem quando o candidato remove ou troca, ou na exclusão LGPD.
+
+### J6. Variáveis (projeto ak-talent-api, Production)
+
+| Variável | Valor | Tipo |
+|---|---|---|
+| `STORAGE_ENDPOINT_URL` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` | pública (`--no-sensitive`) |
+| `STORAGE_BUCKET` | `aktalent-curriculos` | pública |
+| `STORAGE_REGION` | `auto` | pública |
+| `STORAGE_ACCESS_KEY_ID` | do token de produção (J3) | **Sensitive** (painel ou `--value`, nunca por pipe; seção A4) |
+| `STORAGE_SECRET_ACCESS_KEY` | do token de produção (J3) | **Sensitive** |
+| `RESUME_UPLOADS_PER_HOUR` | opcional (padrão 10 por candidato) | pública |
+
+Sem as chaves, o envio de arquivo fica desligado: a API responde que não está disponível e o site esconde o botão (o campo de link do currículo continua funcionando). Confira com `vercel env ls production --cwd backend` e faça um redeploy.
+
+No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o token **dev**.
 
 ---
 

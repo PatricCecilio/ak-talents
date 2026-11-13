@@ -1,6 +1,8 @@
-﻿# Funções comuns dos scripts que usam a connection string da Neon (criar-admin.ps1, migrar-producao.ps1).
+﻿# Funções comuns dos scripts que usam a connection string da Neon (criar-admin.ps1, migrar-producao.ps1,
+# ver-versao-producao.ps1).
 # Regra: a connection string NUNCA aparece na tela. É digitada/colada oculta (Read-Host -AsSecureString),
 # vira texto só na memória e o script mostra apenas o host e o banco.
+# Host fora de sa-east-1 (região da produção): aviso em vermelho e só segue digitando PRODUCAO.
 
 function Read-SecretText {
     param([string]$Prompt)
@@ -73,12 +75,32 @@ function Read-NeonTarget {
     if ($target.Host -notmatch '\.neon\.tech$') {
         Write-Host 'ATENÇÃO: o host não termina em .neon.tech. Confira se é mesmo o banco de produção.' -ForegroundColor Yellow
     }
+    if (-not (Test-ProductionRegion $target.Host)) {
+        # Já aconteceu de colar a string de um banco de outra região (us-east-1) e o script aceitar com um "s".
+        Write-Host "ATENÇÃO: este host NÃO é da região de produção ($ProductionRegion, São Paulo)." -ForegroundColor Red
+        Write-Host 'Provavelmente é outro banco (desenvolvimento ou teste). Confira o host acima.' -ForegroundColor Red
+        $answer = Read-Host "Para $($Action.ToLower()) mesmo assim, digite $ProductionConfirmWord (qualquer outra coisa cancela)"
+        if ($answer.Trim() -cne $ProductionConfirmWord) {
+            Write-Host 'Cancelado. Nada foi feito.' -ForegroundColor Yellow
+            return $null
+        }
+        return $url
+    }
     $answer = Read-Host "$Action neste banco? (s/N)"
     if ($answer.Trim().ToLower() -ne 's') {
         Write-Host 'Cancelado. Nada foi feito.' -ForegroundColor Yellow
         return $null
     }
     return $url
+}
+
+# O banco de produção (Neon) fica em AWS São Paulo; o host traz a região (ex.: ep-...-pooler.sa-east-1.aws.neon.tech).
+$ProductionRegion = 'sa-east-1'
+$ProductionConfirmWord = 'PRODUCAO'
+
+function Test-ProductionRegion {
+    param([string]$HostName)
+    return $HostName -like "*$ProductionRegion*"
 }
 
 function Get-BackendPython {
