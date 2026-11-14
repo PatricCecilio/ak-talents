@@ -61,12 +61,14 @@ export function PrivacyPage() {
         <Section title="2. Quais dados coletamos">
           <p>
             <strong>Candidatos que se candidatam pelo site:</strong> nome completo, e-mail, telefone/WhatsApp, cidade e, se
-            informado, bairro, as respostas da triagem da vaga e as mensagens que você escrever no chat.
+            informado, bairro, as respostas da triagem da vaga, as mensagens que você escrever no chat e, se você quiser
+            anexar, o arquivo do seu currículo.
           </p>
           <p>
             <strong>Candidatos com conta:</strong> nome, e-mail e senha (guardada de forma criptografada), e os dados que
             você escolher preencher no perfil: telefone, cidade, estado, cargo desejado, resumo profissional, habilidades,
-            anos de experiência, pretensão salarial, modelo de trabalho, LinkedIn e portfólio.
+            anos de experiência, pretensão salarial, modelo de trabalho, LinkedIn, portfólio, o link do seu currículo e o
+            arquivo do seu currículo (PDF, Word ou foto), se você anexar.
           </p>
           <p>
             <strong>Empresas clientes:</strong> nome e CNPJ da empresa, cidade e estado, nome do responsável, WhatsApp e, se
@@ -141,6 +143,10 @@ export function PrivacyPage() {
                 carrega fontes do Google Fonts, o que faz seu navegador se conectar aos servidores do Google.
               </>,
               <>
+                <strong>Cloudflare:</strong> guarda os arquivos de currículo que você anexar (serviço Cloudflare R2), em
+                armazenamento privado. Recebe só o arquivo; detalhes na seção 5.
+              </>,
+              <>
                 <strong>Resend:</strong> envia os e-mails da sua conta, como o link de "Esqueci minha senha" e o aviso de senha
                 alterada. Recebe só o seu e-mail e o texto da mensagem.
               </>,
@@ -167,7 +173,40 @@ export function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="5. Por quanto tempo guardamos">
+        <Section title="5. Currículo em arquivo">
+          <p>
+            Anexar o arquivo do currículo é opcional: você pode, em vez disso (ou junto), informar um link. Aceitamos PDF,
+            Word (DOC e DOCX) e foto (JPG e PNG), até 5 MB. Conferimos o tipo real do arquivo e, nas fotos, apagamos os dados
+            escondidos que a câmera grava (como data, modelo do aparelho e localização).
+          </p>
+          <p>
+            <strong>Onde fica:</strong> no Cloudflare R2, serviço de armazenamento da Cloudflare, em uma área privada. O
+            arquivo não tem endereço público: ele só abre por um link temporário, válido por 5 minutos, gerado na hora para
+            quem tem permissão.
+          </p>
+          <p>
+            <strong>Transferência internacional:</strong> a Cloudflare pode guardar o arquivo em servidores fora do Brasil
+            (por exemplo, nos Estados Unidos ou na Europa). Essa transferência acontece só para guardar o arquivo e segue as
+            garantias previstas na LGPD, com as obrigações contratuais de proteção de dados assumidas pela Cloudflare.
+          </p>
+          <p>
+            <strong>Quem acessa:</strong> você (na sua conta, em "Meu perfil"), a administração da AK Talent e a recrutadora
+            da AK Talent responsável por uma vaga em que você se candidatou. A Cloudflare só guarda o arquivo e não o usa para
+            outros fins. Quando você avança em um processo, o currículo pode ir para a empresa contratante no relatório
+            enviado pela AK Talent (seção 4).
+          </p>
+          <p>
+            <strong>Por quanto tempo:</strong> pelo mesmo prazo dos dados de candidatura (seção 6). Quando você troca o
+            arquivo, o anterior é apagado na hora. Envios que não chegaram a ser concluídos são apagados em até 1 dia.
+          </p>
+          <p>
+            <strong>Como excluir:</strong> com conta, em "Meu perfil", no botão "Remover" (o arquivo é apagado na hora). Sem
+            conta, ou se preferir, peça pelo e-mail {contactEmail}. Quando você pede a exclusão dos seus dados, o arquivo do
+            currículo é apagado junto, com todas as versões guardadas.
+          </p>
+        </Section>
+
+        <Section title="6. Por quanto tempo guardamos">
           <p>
             <strong>Candidatos:</strong> guardamos os dados de candidatura por até 24 meses após o encerramento do último
             processo seletivo de que você participou, para que você possa ser considerado em novas vagas parecidas. Se você
@@ -183,7 +222,7 @@ export function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="6. Seus direitos">
+        <Section title="7. Seus direitos">
           <p>Pela LGPD, você pode, a qualquer momento:</p>
           <List
             items={[
@@ -199,22 +238,23 @@ export function PrivacyPage() {
           />
         </Section>
 
-        <Section title="7. Como exercer seus direitos">
+        <Section title="8. Como exercer seus direitos">
           <p>
             Envie um e-mail para {contactEmail} dizendo o que você precisa. Para proteger seus dados, podemos pedir uma
             confirmação de identidade. Respondemos em até 15 dias.
           </p>
         </Section>
 
-        <Section title="8. Como protegemos seus dados">
+        <Section title="9. Como protegemos seus dados">
           <p>
             Usamos conexão segura (HTTPS), senhas guardadas de forma criptografada, acesso restrito à equipe que precisa dos
-            dados e limites contra tentativas repetidas de acesso. Nenhum sistema é totalmente imune a incidentes; se algo
+            dados, limites contra tentativas repetidas de acesso e de envio de arquivos, e arquivos de currículo em
+            armazenamento privado, abertos só por links temporários. Nenhum sistema é totalmente imune a incidentes; se algo
             acontecer que possa trazer risco a você, avisaremos você e a ANPD conforme a lei.
           </p>
         </Section>
 
-        <Section title="9. Mudanças nesta política">
+        <Section title="10. Mudanças nesta política">
           <p>
             Podemos atualizar esta política. A data e a versão no topo desta página mostram a última atualização. Quando a
             mudança for importante, avisaremos pelos nossos canais.

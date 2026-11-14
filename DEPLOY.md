@@ -454,7 +454,7 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 
 1. **Migrações:** a `0016_password_reset` (recuperação de senha) e a `0017_resume_files` precisam estar aplicadas **antes** do deploy da API que traz `/candidates/me/resume/*` (`backend/scripts/migrar-producao.ps1`, seção A5; o `upgrade head` aplica as duas). Confira antes e depois com `backend/scripts/ver-versao-producao.ps1`. A 0017 só acrescenta: em `candidates`, `resume_file_key`, `resume_file_name`, `resume_file_type`, `resume_file_size` e `resume_file_uploaded_at` (todas opcionais), e a tabela `resume_uploads` (cada envio; também conta o limite por hora). O `resume_url` (link do currículo) não muda.
 2. **Variáveis** (J6) e **redeploy** do `ak-talent-api`. A API passa a precisar de `boto3` e `pillow` (já no `requirements.txt`).
-3. A **Política de Privacidade** precisa citar a Cloudflare antes de o envio ser aberto aos candidatos (etapa 4 do currículo).
+3. A **Política de Privacidade** já cita a Cloudflare (seção 5, "Currículo em arquivo": onde fica, transferência internacional, quem acessa, prazo e exclusão; versão 2026-11-14). Quem aceitar a partir do deploy fica registrado com essa versão.
 
 ### J8. Conferir
 
@@ -482,7 +482,7 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - [ ] `JWT_SECRET_KEY` forte (a API não sobe sem ele).
 - [ ] Migrações aplicadas (A5) e primeiro admin criado (C).
 - [ ] Site com `VITE_API_BASE_URL` e AppIntelli em Production, redeploy feito; `/vagas` sem erro.
-- [x] Política de Privacidade preenchida (razão social, CNPJ, e-mail de contato, prazos de retenção, login com Google e relatório enviado pela AK ao cliente; versão 2026-10-12).
+- [x] Política de Privacidade preenchida (razão social, CNPJ, e-mail de contato, prazos de retenção, login com Google e relatório enviado pela AK ao cliente, Resend e currículo em arquivo na Cloudflare; versão 2026-11-14).
 - [ ] `VITE_WHATSAPP_URL` com o WhatsApp comercial (botão "Quero contratar").
 - [ ] Mensagem de boas-vindas do chat ajustada no painel do AppIntelli.
 - [ ] `VITE_APPINTELLI_SCREENING_ENABLED` desligada, a não ser que a verificação F tenha mostrado as chamadas `/integrations/appintelli/...` com 200.

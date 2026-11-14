@@ -53,9 +53,18 @@ test('privacy page is routed and covers the required topics, with the real compa
     '<strong>Estatísticas de visitas:</strong> usamos as estatísticas de visitas da Vercel (Vercel Web Analytics)',
     'Elas não usam cookies e não identificam quem visita',
     '<strong>Vercel Web Analytics:</strong>',
+    // Résumé files in Cloudflare R2: where, international transfer, who, how long, how to delete.
+    'Currículo em arquivo',
+    '<strong>Cloudflare:</strong>',
+    '<strong>Transferência internacional:</strong> a Cloudflare pode guardar o arquivo em servidores fora do Brasil',
+    '<strong>Quem acessa:</strong> você',
+    '<strong>Por quanto tempo:</strong>',
+    '<strong>Como excluir:</strong>',
+    'link temporário, válido por 5 minutos',
   ]) {
     assert.ok(page.includes(topic), `missing topic ${topic}`)
   }
+  assert.match(page, /recrutadora\s+da AK Talent responsável por uma vaga em que você se candidatou/)
   assert.doesNotMatch(page, /Google Analytics|Preferências de cookies|aviso de\s+cookies/)
 })
 

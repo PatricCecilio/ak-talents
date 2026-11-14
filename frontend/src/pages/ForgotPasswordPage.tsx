@@ -40,7 +40,11 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Esqueci minha senha" subtitle="Enviamos um link para você criar uma nova senha." showHighlights={false}>
+    <AuthLayout
+      title="Esqueci minha senha"
+      subtitle={isOff ? 'Recuperar o acesso à sua conta.' : 'Enviamos um link para você criar uma nova senha.'}
+      showHighlights={false}
+    >
       <meta name="robots" content="noindex, nofollow" />
       {isOff ? (
         <div className="grid gap-5">
