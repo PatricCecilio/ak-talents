@@ -76,7 +76,9 @@ export function CandidateProfilePage() {
       </div>
       {message ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
 
-      <div className="grid gap-3 fit:min-h-0 fit:flex-1 xl:grid-cols-[1fr_1.6fr]">
+      {/* minmax(0, …): the applications table (min 34rem) scrolls inside its card instead of widening the grid past
+          the screen on phones, which used to cut both cards on the right. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 fit:min-h-0 fit:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <PanelCard title="Dados">
           <dl className="grid gap-3 overflow-y-auto px-5 pb-5 text-sm">
             {facts.map(([label, value]) => (

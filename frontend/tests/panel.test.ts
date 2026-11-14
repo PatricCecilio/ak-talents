@@ -254,3 +254,9 @@ test('admin only: hide/show an application and deactivate/reactivate a candidate
   assert.ok(adminBlock.indexOf('Desativar candidato') < adminBlock.indexOf('Excluir dados (LGPD)'))
   assert.match(candidates, /setCandidateActive\(row\.id, active\)/)
 })
+
+test('candidate profile (panel): the applications table scrolls inside its card on phones, no card is cut', () => {
+  const page = readFileSync(new URL('../src/panel/CandidateProfilePage.tsx', import.meta.url), 'utf8')
+  assert.match(page, /grid grid-cols-\[minmax\(0,1fr\)\] gap-3 [^"]*xl:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1\.6fr\)\]/)
+  assert.match(page, /<div className="overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[34rem\]/)
+})
