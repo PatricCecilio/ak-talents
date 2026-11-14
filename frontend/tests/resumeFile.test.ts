@@ -54,3 +54,13 @@ test('public form: optional file, sent after the application, never undoing it',
   assert.match(page, /await attachResume\(response\.public_screening_token, response\.resume_upload_available, response\.resume_already_on_file\)/)
   assert.match(page, /Sua candidatura foi enviada, mas o currículo não foi anexado\./)
 })
+
+test('panel: "Ver currículo" on the application and on the candidate profile, with a fresh link each time', () => {
+  const button = read('src/panel/ViewResumeButton.tsx')
+  assert.match(button, /`\/panel\/applications\/\$\{source\.id\}\/resume\/link`/)
+  assert.match(button, /`\/panel\/candidates\/\$\{source\.id\}\/resume\/link`/)
+  assert.match(button, /Ver currículo/)
+  assert.match(button, /if \(!file\) return null/)
+  assert.match(read('src/panel/ApplicationPage.tsx'), /<ViewResumeButton file=\{candidate\.resume_file\} source=\{\{ kind: 'application', id: detail\.id \}\} \/>/)
+  assert.match(read('src/panel/CandidateProfilePage.tsx'), /<ViewResumeButton file=\{candidate\.resume_file\} source=\{\{ kind: 'candidate', id: candidate\.id \}\} \/>/)
+})

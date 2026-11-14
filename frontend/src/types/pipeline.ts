@@ -1,3 +1,5 @@
+import type { ResumeFile } from './user'
+
 export type StageValue =
   | 'new'
   | 'screening'
@@ -104,6 +106,8 @@ export interface ApplicationDetail {
     linkedin_url: string | null
     portfolio_url: string | null
     resume_url?: string | null
+    /** Uploaded résumé file (open it with "Ver currículo"). */
+    resume_file?: ResumeFile | null
     has_account: boolean
   }
   screening: {

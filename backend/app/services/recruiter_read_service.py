@@ -30,6 +30,7 @@ from app.schemas.pipeline import (
 )
 from app.services.identity_service import normalize_email, normalize_phone
 from app.services.access import application_for, job_for, scope_jobs
+from app.services.resume_service import resume_file_read
 from app.services.pipeline_service import allowed_next_stages
 
 ACTIVE_STAGE_VALUES = [stage.value for stage in ACTIVE_STAGES]
@@ -229,6 +230,7 @@ def get_application_detail(db: Session, application_id: int, actor: User) -> App
             linkedin_url=candidate.linkedin_url,
             portfolio_url=candidate.portfolio_url,
             resume_url=candidate.resume_url,
+            resume_file=resume_file_read(candidate),
             has_account=candidate.user_id is not None,
         ),
         screening=ScreeningView(

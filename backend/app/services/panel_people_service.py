@@ -1,5 +1,6 @@
 """Panel (/painel): candidates (talent pool, manual registration, referral, LGPD erasure) and the AK team."""
 
+import logging
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -16,6 +17,7 @@ from app.models.job import Job
 from app.models.pipeline import ApplicationNote, ApplicationStageHistory
 from app.models.screening import ScreeningAnswer
 from app.models.user import STAFF_ROLES, User
+from app.schemas.candidate import ResumeLink
 from app.schemas.panel import (
     CandidateApplicationRow,
     CandidateDetail,
@@ -45,7 +47,9 @@ from app.services.admin_service import candidate_is_active
 from app.services.identity_service import normalize_email, normalize_phone
 from app.services.panel_service import PAGE_SIZE, as_utc, job_counts, month_start_utc, now_utc
 from app.services.pipeline_service import record_initial_stage
-from app.services.resume_service import erase_candidate_files
+from app.services.resume_service import erase_candidate_files, resume_file_read, signed_link_for
+
+logger = logging.getLogger(__name__)
 
 SOURCE_LABELS = {"site": "Formulário do site", "conta": "Conta no site", "manual": "Cadastro manual pela AK"}
 MANUAL_NOTE = "Cadastro manual pela AK."
@@ -164,6 +168,7 @@ def candidate_detail(db: Session, actor: User, candidate_id: int) -> CandidateDe
         linkedin_url=candidate.linkedin_url,
         portfolio_url=candidate.portfolio_url,
         resume_url=candidate.resume_url,
+        resume_file=resume_file_read(candidate),
         has_account=candidate.user_id is not None,
         source=candidate.source,
         source_label=SOURCE_LABELS.get(candidate.source or "", "Não informado"),
@@ -276,6 +281,28 @@ def refer_to_job(db: Session, actor: User, application_id: int, job_id: int) -> 
     db.add(ApplicationNote(application_id=application.id, author_user_id=actor.id, kind="anotacao", body=text))
     db.commit()
     return ReferResponse(application_id=application.id, job_id=job.id)
+
+
+# --- résumé file ("Ver currículo") ----------------------------------------------------------------------------------
+# Same rule as the page the button is on: the admin opens every file; a recruiter only of people with an application in
+# one of her jobs. The answer is a 5-minute link signed on the spot (never a stored or public URL).
+
+
+def candidate_resume_link(db: Session, actor: User, candidate_id: int) -> ResumeLink:
+    candidate = _candidate_or_404(db, candidate_id)
+    ensure_candidate(candidate, visible_job_ids(db, actor))
+    link = signed_link_for(candidate)
+    logger.info("Currículo aberto no painel: candidato %s, por usuário %s.", candidate.id, actor.id)
+    return link
+
+
+def application_resume_link(db: Session, actor: User, application_id: int) -> ResumeLink:
+    application = application_for(db, actor, application_id)
+    if application.candidate.anonymized_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=messages.RESUME_FILE_MISSING)
+    link = signed_link_for(application.candidate)
+    logger.info("Currículo aberto no painel: candidatura %s, por usuário %s.", application.id, actor.id)
+    return link
 
 
 # --- LGPD erasure ----------------------------------------------------------------------------------------------------

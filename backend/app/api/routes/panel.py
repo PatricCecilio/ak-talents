@@ -1,10 +1,11 @@
 """New panel (/painel) for the AK team. Admin and recruiters share most screens; the admin-only parts
 (team management, LGPD erasure, assigning the responsible recruiter) are enforced here, not only in the screen."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
+from app.core.rate_limit import RESUME_LINK_LIMIT, limiter
 from app.database.session import get_db
 from app.models.company import Company
 from app.models.user import User, UserRole
@@ -27,7 +28,10 @@ from app.schemas.panel import (
     TeamMemberUpdate,
 )
 from app.services.admin_service import company_to_admin_read, job_to_admin_read
+from app.schemas.candidate import ResumeLink
 from app.services.panel_people_service import (
+    application_resume_link,
+    candidate_resume_link,
     candidate_detail,
     create_manual_candidate,
     erase_candidate_data,
@@ -135,6 +139,24 @@ def post_candidate(payload: ManualCandidateCreate, db: Session = Depends(get_db)
 @router.get("/candidates/{candidate_id}", response_model=CandidateDetail)
 def get_candidate(candidate_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
     return candidate_detail(db, current_user, candidate_id)
+
+
+@router.get("/candidates/{candidate_id}/resume/link", response_model=ResumeLink)
+@limiter.limit(RESUME_LINK_LIMIT)
+def get_candidate_resume_link(
+    request: Request, response: Response, candidate_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    response.headers["Cache-Control"] = "no-store"
+    return candidate_resume_link(db, current_user, candidate_id)
+
+
+@router.get("/applications/{application_id}/resume/link", response_model=ResumeLink)
+@limiter.limit(RESUME_LINK_LIMIT)
+def get_application_resume_link(
+    request: Request, response: Response, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    response.headers["Cache-Control"] = "no-store"
+    return application_resume_link(db, current_user, application_id)
 
 
 @router.put("/candidates/{candidate_id}", response_model=CandidateDetail)

@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.routes import candidates, jobs, panel, public
+from app.api.routes import candidates, jobs, panel, public, recruiter
 from app.core import messages
 from app.core.config import settings
 from app.core.errors import install_error_handlers
@@ -130,7 +130,7 @@ class ResumeTestBase(unittest.TestCase):
         self.SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
         with self.SessionLocal() as db:
             self.users = {}
-            for key, role in (("ana", "candidate"), ("bia", "candidate"), ("admin", "admin"), ("rita", "recruiter")):
+            for key, role in (("ana", "candidate"), ("bia", "candidate"), ("admin", "admin"), ("rita", "recruiter"), ("lia", "recruiter")):
                 user = User(name=f"{key.title()} Souza", email=f"{key}@example.com", hashed_password=get_password_hash("senha-123456789"), role=role, is_active=True)
                 db.add(user)
                 self.users[key] = user
@@ -155,6 +155,7 @@ class ResumeTestBase(unittest.TestCase):
         api.include_router(panel.router, prefix="/panel")
         api.include_router(jobs.router, prefix="/jobs")
         api.include_router(public.router, prefix="/public")
+        api.include_router(recruiter.router, prefix="/recruiter")
         api.dependency_overrides[get_db] = override_get_db
         self.client = TestClient(api)
 
@@ -493,6 +494,58 @@ class PublicFormResumeTestCase(ResumeTestBase):
         with mock.patch.object(resume_storage, "upload_enabled", return_value=False):
             answer = self.apply()
         self.assertEqual((answer["resume_upload_available"], answer["resume_already_on_file"]), (False, False))
+
+
+class PanelResumeTestCase(ResumeTestBase):
+    """ "Ver currículo": admin, the recruiter responsible for a job the person applied to, nobody else."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.upload("Currículo Ana.pdf", pdf_bytes())
+        with self.SessionLocal() as db:
+            atendente = db.query(Job).filter(Job.slug == "atendente").one()
+            caixa = db.query(Job).filter(Job.slug == "caixa").one()
+            atendente.recruiter_id = self.users["rita"].id
+            caixa.recruiter_id = self.users["lia"].id
+            self.ana_atendente = Application(candidate_id=self.ana.id, job_id=atendente.id)
+            self.bia_caixa = Application(candidate_id=self.bia.id, job_id=caixa.id)
+            db.add_all([self.ana_atendente, self.bia_caixa])
+            db.commit()
+
+    def test_admin_and_responsible_recruiter_open_it_from_both_pages(self) -> None:
+        for who in ("admin", "rita"):
+            for path in (f"/panel/candidates/{self.ana.id}/resume/link", f"/panel/applications/{self.ana_atendente.id}/resume/link"):
+                response = self.call("GET", path, who=who)
+                self.assertEqual(response.status_code, 200, (who, path))
+                self.assertEqual(response.headers["cache-control"], "no-store")
+                self.assertEqual((response.json()["file_name"], response.json()["expires_in"]), ("Currículo Ana.pdf", 300))
+        # The pages say there is a file (never the key).
+        detail = self.call("GET", f"/panel/candidates/{self.ana.id}", who="rita").json()
+        self.assertEqual(detail["resume_file"]["name"], "Currículo Ana.pdf")
+        application = self.call("GET", f"/recruiter/applications/{self.ana_atendente.id}", who="rita").json()
+        self.assertEqual(application["candidate"]["resume_file"]["type"], "pdf")
+        self.assertNotIn("resumes/", str(detail) + str(application))
+
+    def test_other_recruiters_and_candidates_cannot(self) -> None:
+        self.assertEqual(self.call("GET", f"/panel/candidates/{self.ana.id}/resume/link", who="lia").status_code, 404)
+        self.assertEqual(self.call("GET", f"/panel/applications/{self.ana_atendente.id}/resume/link", who="lia").status_code, 404)
+        for who in ("ana", "bia"):
+            self.assertEqual(self.call("GET", f"/panel/candidates/{self.ana.id}/resume/link", who=who).status_code, 403)
+        self.assertEqual(self.client.get(f"/panel/candidates/{self.ana.id}/resume/link").status_code, 401)
+
+    def test_hidden_application_takes_the_candidate_out_of_the_recruiters_reach(self) -> None:
+        with self.SessionLocal() as db:
+            db.get(Application, self.ana_atendente.id).is_hidden = True
+            db.commit()
+        self.assertEqual(self.call("GET", f"/panel/candidates/{self.ana.id}/resume/link", who="rita").status_code, 404)
+        self.assertEqual(self.call("GET", f"/panel/candidates/{self.ana.id}/resume/link", who="admin").status_code, 200)
+
+    def test_no_file_or_erased_answers_404(self) -> None:
+        response = self.call("GET", f"/panel/applications/{self.bia_caixa.id}/resume/link", who="admin")
+        self.assertEqual((response.status_code, response.json()["detail"]), (404, messages.RESUME_FILE_MISSING))
+        self.assertIsNone(self.call("GET", f"/panel/candidates/{self.bia.id}", who="admin").json()["resume_file"])
+        self.assertEqual(self.call("POST", f"/panel/candidates/{self.ana.id}/erase", who="admin", json={"confirmation": "Ana Souza"}).status_code, 200)
+        self.assertEqual(self.call("GET", f"/panel/applications/{self.ana_atendente.id}/resume/link", who="admin").status_code, 404)
 
 
 class FileRulesTestCase(unittest.TestCase):

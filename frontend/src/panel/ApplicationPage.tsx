@@ -15,6 +15,7 @@ import { AboutJob } from './AboutJob'
 import { getPanelJob } from './panelApi'
 import { PANEL_BASE } from './panelFormat'
 import { CandidateLinks } from './PanelUi'
+import { ViewResumeButton } from './ViewResumeButton'
 import type { PanelJobDetail } from './types'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -165,6 +166,7 @@ export function ApplicationPage() {
             </p>
           ) : null}
           <CandidateLinks candidate={candidate} />
+          <ViewResumeButton file={candidate.resume_file} source={{ kind: 'application', id: detail.id }} />
           {!candidate.has_account ? <p className="text-xs text-ink-600">Candidatura feita pelo site, sem conta.</p> : null}
         </Section>
 

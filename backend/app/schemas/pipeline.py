@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.core.pipeline import STAGE_LABELS, Stage
+from app.schemas.candidate import ResumeFileRead
 
 
 class StageOption(BaseModel):
@@ -130,6 +131,8 @@ class CandidateContact(BaseModel):
     linkedin_url: str | None
     portfolio_url: str | None
     resume_url: str | None = None
+    # Uploaded résumé file; open it with GET /panel/applications/{id}/resume/link.
+    resume_file: ResumeFileRead | None = None
     has_account: bool
 
 

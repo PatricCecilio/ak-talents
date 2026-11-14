@@ -1,4 +1,5 @@
 import type { StageValue } from '../types/pipeline'
+import type { ResumeFile } from '../types/user'
 
 export interface PanelJobRow {
   id: number
@@ -163,6 +164,8 @@ export interface CandidateDetail {
   linkedin_url: string | null
   portfolio_url: string | null
   resume_url: string | null
+  /** Uploaded résumé file (open it with "Ver currículo"). */
+  resume_file?: ResumeFile | null
   has_account: boolean
   source: string | null
   source_label: string

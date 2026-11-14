@@ -8,6 +8,7 @@ import { EditCandidateDialog, EraseCandidateDialog } from './CandidateDialogs'
 import { getCandidate } from './panelApi'
 import { PANEL_BASE, STAGE_TONES, cardSubtitle, initials, shortAge } from './panelFormat'
 import { ActionsMenu, CandidateLinks, PanelCard, Pill, type MenuAction } from './PanelUi'
+import { ViewResumeButton } from './ViewResumeButton'
 import { panelFocus } from './panelStyles'
 import { ReferDialog } from './ReferDialog'
 import type { CandidateDetail } from './types'
@@ -85,6 +86,7 @@ export function CandidateProfilePage() {
               </div>
             ))}
             <CandidateLinks candidate={candidate} />
+            <ViewResumeButton file={candidate.resume_file} source={{ kind: 'candidate', id: candidate.id }} />
             {candidate.skills ? (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">Habilidades</dt>

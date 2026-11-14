@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.candidate import normalize_optional_url
+from app.schemas.candidate import ResumeFileRead
 
 
 # --- shared ----------------------------------------------------------------------------------------------------------
@@ -150,6 +151,8 @@ class CandidateDetail(BaseModel):
     linkedin_url: str | None
     portfolio_url: str | None
     resume_url: str | None
+    # Uploaded résumé file (name/type/size only); open it with GET /panel/candidates/{id}/resume/link.
+    resume_file: ResumeFileRead | None = None
     has_account: bool
     source: str | None
     source_label: str
