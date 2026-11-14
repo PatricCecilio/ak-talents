@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.routes import candidates, panel
+from app.api.routes import candidates, jobs, panel, public
 from app.core import messages
 from app.core.config import settings
 from app.core.errors import install_error_handlers
@@ -20,7 +20,10 @@ from app.core.rate_limit import limiter
 from app.core.security import create_access_token, get_password_hash
 from app.database.base import Base
 from app.database.session import get_db
+from app.models.application import Application
 from app.models.candidate import Candidate
+from app.models.company import Company
+from app.models.job import Job
 from app.models.data_deletion import DataDeletionLog
 from app.models.resume_upload import ResumeUpload
 from app.models.user import User
@@ -135,6 +138,11 @@ class ResumeTestBase(unittest.TestCase):
             self.ana = Candidate(user_id=self.users["ana"].id, full_name="Ana Souza", source="conta", resume_url="https://drive.google.com/cv-ana")
             self.bia = Candidate(user_id=self.users["bia"].id, full_name="Bia Souza", source="conta")
             db.add_all([self.ana, self.bia])
+            company = Company(company_name="Cliente", status="approved")
+            db.add(company)
+            db.flush()
+            for slug in ("atendente", "caixa"):
+                db.add(Job(company_id=company.id, title=slug.title(), slug=slug, description="Vaga.", status="approved", is_active=True))
             db.commit()
 
         def override_get_db():
@@ -145,6 +153,8 @@ class ResumeTestBase(unittest.TestCase):
         install_error_handlers(api)
         api.include_router(candidates.router, prefix="/candidates")
         api.include_router(panel.router, prefix="/panel")
+        api.include_router(jobs.router, prefix="/jobs")
+        api.include_router(public.router, prefix="/public")
         api.dependency_overrides[get_db] = override_get_db
         self.client = TestClient(api)
 
@@ -414,6 +424,75 @@ class ResumeErasureTestCase(ResumeTestBase):
                 db.get(Candidate, self.ana.id).resume_file_type = "pdf"
                 db.commit()
             self.assertEqual(self.erase(self.ana, "Ana Souza").status_code, 503)
+
+
+APPLICANT = {"full_name": "Júlia Lima", "email": "julia@example.com", "phone": "41988887777", "city": "Curitiba", "privacy_accepted": True}
+
+
+class PublicFormResumeTestCase(ResumeTestBase):
+    def apply(self, slug: str = "atendente", **changes) -> dict:
+        response = self.client.post(f"/jobs/{slug}/applications", json={**APPLICANT, **changes})
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    def public_upload(self, token: str, file_name: str, data: bytes):
+        ticket = self.client.post(f"/public/applications/{token}/resume/upload", json={"file_name": file_name, "size": len(data)})
+        if ticket.status_code != 200:
+            return ticket
+        self.storage.put_from_browser(ticket.json(), data)
+        return self.client.post(f"/public/applications/{token}/resume/confirm", json={"upload_id": ticket.json()["upload_id"]})
+
+    def julia(self) -> Candidate:
+        with self.SessionLocal() as db:
+            return db.query(Candidate).filter(Candidate.email == "julia@example.com").one()
+
+    def test_public_form_attaches_one_file_to_its_candidate(self) -> None:
+        answer = self.apply()
+        self.assertEqual((answer["resume_upload_available"], answer["resume_already_on_file"]), (True, False))
+        response = self.public_upload(answer["public_screening_token"], "cv.docx", docx_bytes())
+        self.assertEqual(response.status_code, 200, response.text)
+        julia = self.julia()
+        self.assertEqual(julia.resume_file_type, "docx")
+        self.assertTrue(julia.resume_file_key.startswith(f"resumes/{julia.id}/"))
+        # No second file through the public form: the one on file stays (it never overwrites data).
+        again = self.public_upload(answer["public_screening_token"], "outro.pdf", pdf_bytes())
+        self.assertEqual((again.status_code, again.json()["detail"]), (409, messages.RESUME_PUBLIC_ALREADY_ON_FILE))
+        self.assertEqual(self.julia().resume_file_key, julia.resume_file_key)
+        # A new application by the same person says the file on record counts.
+        other = self.apply("caixa")
+        self.assertEqual((other["resume_upload_available"], other["resume_already_on_file"]), (False, True))
+
+    def test_public_upload_checks_the_file_like_the_profile(self) -> None:
+        token = self.apply()["public_screening_token"]
+        fake = self.public_upload(token, "cv.pdf", b"<html>nada</html>")
+        self.assertEqual((fake.status_code, fake.json()["detail"]), (422, messages.RESUME_INVALID_FILE))
+        big = self.client.post(f"/public/applications/{token}/resume/upload", json={"file_name": "cv.pdf", "size": 5 * MB + 1})
+        self.assertEqual(big.status_code, 422)
+        self.assertIsNone(self.julia().resume_file_key)
+
+    def test_token_window_and_unknown_token(self) -> None:
+        token = self.apply()["public_screening_token"]
+        self.assertEqual(self.public_upload("token-que-nao-existe-" + "x" * 30, "cv.pdf", pdf_bytes()).status_code, 404)
+        with self.SessionLocal() as db:
+            db.query(Application).one().created_at = datetime.now(timezone.utc) - timedelta(hours=1, minutes=1)
+            db.commit()
+        late = self.public_upload(token, "cv.pdf", pdf_bytes())
+        self.assertEqual((late.status_code, late.json()["detail"]), (422, messages.RESUME_PUBLIC_WINDOW_CLOSED))
+
+    def test_public_token_never_reaches_an_account_holder(self) -> None:
+        token = self.apply()["public_screening_token"]
+        with self.SessionLocal() as db:
+            db.delete(db.get(Candidate, self.bia.id))
+            db.flush()
+            db.query(Candidate).filter(Candidate.email == "julia@example.com").one().user_id = self.users["bia"].id
+            db.commit()
+        response = self.public_upload(token, "cv.pdf", pdf_bytes())
+        self.assertEqual((response.status_code, response.json()["detail"]), (403, messages.RESUME_PUBLIC_USE_PROFILE))
+
+    def test_public_form_without_bucket_offers_no_upload(self) -> None:
+        with mock.patch.object(resume_storage, "upload_enabled", return_value=False):
+            answer = self.apply()
+        self.assertEqual((answer["resume_upload_available"], answer["resume_already_on_file"]), (False, False))
 
 
 class FileRulesTestCase(unittest.TestCase):

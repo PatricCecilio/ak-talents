@@ -113,6 +113,11 @@ def _delete_quietly(storage: ResumeStorage, key: str | None) -> None:
 
 def start_upload(db: Session, user: User, payload: ResumeUploadStart) -> ResumeUploadTicket:
     storage = _storage()
+    kind = _checked_kind(payload)
+    return _start_for(db, storage, _own_candidate(db, user), payload, kind)
+
+
+def _checked_kind(payload: ResumeUploadStart):
     kind = kind_for_file_name(payload.file_name)
     if kind is None:
         raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_INVALID_EXTENSION)
@@ -120,8 +125,10 @@ def start_upload(db: Session, user: User, payload: ResumeUploadStart) -> ResumeU
         raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_EMPTY)
     if payload.size > MAX_RESUME_BYTES:
         raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_TOO_LARGE)
+    return kind
 
-    candidate = _own_candidate(db, user)
+
+def _start_for(db: Session, storage: ResumeStorage, candidate: Candidate, payload: ResumeUploadStart, kind) -> ResumeUploadTicket:
     recent = (
         db.query(func.count(ResumeUpload.id))
         .filter(ResumeUpload.candidate_id == candidate.id, ResumeUpload.created_at >= _now() - timedelta(hours=1))
@@ -158,7 +165,10 @@ def _reject(db: Session, storage: ResumeStorage, upload: ResumeUpload, detail: s
 
 def confirm_upload(db: Session, user: User, upload_id: int) -> ResumeFileRead:
     storage = _storage()
-    candidate = _own_candidate(db, user)
+    return _confirm_for(db, storage, _own_candidate(db, user), upload_id)
+
+
+def _confirm_for(db: Session, storage: ResumeStorage, candidate: Candidate, upload_id: int) -> ResumeFileRead:
     upload = (
         db.query(ResumeUpload)
         .filter(ResumeUpload.id == upload_id, ResumeUpload.candidate_id == candidate.id, ResumeUpload.status == "pending")
@@ -236,6 +246,51 @@ def signed_link_for(candidate: Candidate) -> ResumeLink:
 
 def own_resume_link(db: Session, user: User) -> ResumeLink:
     return signed_link_for(_own_candidate(db, user))
+
+
+# --- public application form (no account) ---------------------------------------------------------------------------
+#
+# The public form answers with a 256-bit token (the same one used for the screening questions). With it, and only
+# within PUBLIC_UPLOAD_WINDOW of the application, the person may attach ONE file to the candidate record of that
+# application. Like the rest of the public form, it never overwrites existing data: a record that already has a file
+# keeps it, and records tied to an account are never touched (account holders use "Meu perfil").
+
+
+PUBLIC_UPLOAD_WINDOW = timedelta(hours=1)
+
+
+def public_upload_state(candidate: Candidate) -> tuple[bool, bool]:
+    """(upload_available, already_on_file) for the answer of the public form."""
+    if candidate.user_id is not None or candidate.anonymized_at is not None:
+        return False, False
+    if candidate.resume_file_key:
+        return False, True
+    return resume_storage.upload_enabled(), False
+
+
+def _public_candidate(db: Session, token: str) -> Candidate:
+    from app.services.screening_service import get_application_by_public_token
+
+    application = get_application_by_public_token(db, token)
+    candidate = application.candidate
+    if _now() - _as_utc(application.created_at) > PUBLIC_UPLOAD_WINDOW:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_PUBLIC_WINDOW_CLOSED)
+    if candidate.user_id is not None or candidate.anonymized_at is not None:
+        raise _error(status.HTTP_403_FORBIDDEN, messages.RESUME_PUBLIC_USE_PROFILE)
+    if candidate.resume_file_key:
+        raise _error(status.HTTP_409_CONFLICT, messages.RESUME_PUBLIC_ALREADY_ON_FILE)
+    return candidate
+
+
+def start_public_upload(db: Session, token: str, payload: ResumeUploadStart) -> ResumeUploadTicket:
+    storage = _storage()
+    kind = _checked_kind(payload)
+    return _start_for(db, storage, _public_candidate(db, token), payload, kind)
+
+
+def confirm_public_upload(db: Session, token: str, upload_id: int) -> ResumeFileRead:
+    storage = _storage()
+    return _confirm_for(db, storage, _public_candidate(db, token), upload_id)
 
 
 # --- LGPD erasure ----------------------------------------------------------------------------------------------------

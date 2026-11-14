@@ -48,3 +48,7 @@ class PublicApplicationRead(BaseModel):
     public_screening_token: str
     application_reference: str
     message: str
+    # Optional résumé file: with the token above, POST /public/applications/{token}/resume/upload (within one hour).
+    # False when the bucket is off or the record already has a file (resume_already_on_file: the one on file counts).
+    resume_upload_available: bool = False
+    resume_already_on_file: bool = False

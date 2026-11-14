@@ -3,7 +3,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import PUBLIC_SCREENING_LIMIT, limiter
+from app.core.rate_limit import PUBLIC_SCREENING_LIMIT, RESUME_UPLOAD_LIMIT, limiter
+from app.schemas.candidate import ResumeFileRead, ResumeUploadConfirm, ResumeUploadStart, ResumeUploadTicket
+from app.services.resume_service import confirm_public_upload, start_public_upload
 from app.database.session import get_db
 from app.schemas.screening import PublicScreeningRead, ScreeningSubmitRequest, ScreeningSubmitResponse
 from app.services.screening_service import get_public_screening, submit_screening_answers_by_token
@@ -40,3 +42,18 @@ def submit_public_application_screening(
     db: Session = Depends(get_db),
 ):
     return submit_screening_answers_by_token(db, token, payload)
+
+
+# Optional résumé file of a public application (token from the form's answer; one file, within one hour).
+
+
+@router.post("/applications/{token}/resume/upload", response_model=ResumeUploadTicket)
+@limiter.limit(RESUME_UPLOAD_LIMIT)
+def start_public_resume_upload(request: Request, token: str, payload: ResumeUploadStart, db: Session = Depends(get_db)):
+    return start_public_upload(db, token, payload)
+
+
+@router.post("/applications/{token}/resume/confirm", response_model=ResumeFileRead)
+@limiter.limit(RESUME_UPLOAD_LIMIT)
+def confirm_public_resume_upload(request: Request, token: str, payload: ResumeUploadConfirm, db: Session = Depends(get_db)):
+    return confirm_public_upload(db, token, payload.upload_id)

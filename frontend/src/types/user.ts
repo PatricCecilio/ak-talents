@@ -100,6 +100,10 @@ export interface PublicApplicationResponse {
   application_reference: string
   message: string
   screening_completed: boolean
+  /** With public_screening_token, the person may attach one résumé file (within one hour). */
+  resume_upload_available?: boolean
+  /** The record already has a file (from another application): it counts for this one too. */
+  resume_already_on_file?: boolean
 }
 
 export type ScreeningQuestionType = 'YES_NO' | 'SINGLE_SELECT' | 'TEXT'
@@ -186,7 +190,35 @@ export interface CandidateProfile {
   linkedin_url: string | null
   portfolio_url: string | null
   resume_url?: string | null
+  /** The uploaded résumé file (opened only through a short-lived link). */
+  resume_file?: ResumeFile | null
+  /** False while the file storage is not configured: the upload field is hidden. */
+  resume_upload_enabled?: boolean
   created_at: string
+}
+
+export type ResumeFileType = 'pdf' | 'doc' | 'docx' | 'jpg' | 'png'
+
+export interface ResumeFile {
+  name: string
+  type: ResumeFileType
+  size: number
+  uploaded_at?: string | null
+}
+
+export interface ResumeUploadTicket {
+  upload_id: number
+  upload_url: string
+  method: 'PUT'
+  headers: Record<string, string>
+  expires_in: number
+  max_bytes: number
+}
+
+export interface ResumeLink {
+  url: string
+  expires_in: number
+  file_name: string
 }
 
 export interface CandidateProfilePayload {

@@ -469,6 +469,8 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - Até 5 MB por arquivo; 10 envios por hora por candidato (`RESUME_UPLOADS_PER_HOUR`) e 20 por hora por IP.
 - Fotos (JPG/PNG) são regravadas sem EXIF (câmera, data, localização GPS), na posição certa.
 - Trocar o arquivo apaga o anterior. Remover apaga o arquivo e mantém o link do currículo.
+- **No site:** em "Meu perfil" (anexar, abrir, trocar, remover; o link do currículo continua como opção); em "Candidatar-se" na área do candidato (o arquivo do perfil vai junto, dá para anexar ou trocar ali); e no formulário público da vaga (campo opcional). Sem as variáveis STORAGE_* nenhum desses campos aparece.
+- **Formulário público:** o arquivo é enviado depois da candidatura, com o mesmo token da triagem, em até 1 hora. Vale um arquivo por ficha: se a ficha já tem currículo, ele não é trocado (o formulário público nunca sobrescreve dados) e a pessoa vê que o currículo que já temos vale para a vaga. Ficha ligada a uma conta nunca recebe arquivo por esse caminho. Se o anexo falhar, a candidatura continua valendo e a pessoa é avisada.
 - A exclusão LGPD (`/painel`, candidato → Excluir dados) apaga **todos** os arquivos do candidato no bucket (`resumes/<id>/` e `pending/<id>/`) e os registros de envio. Se o bucket não responder, a exclusão para com erro e **nada** é excluído; tente de novo.
 
 ---

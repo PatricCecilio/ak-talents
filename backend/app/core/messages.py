@@ -29,6 +29,9 @@ RESUME_UPLOAD_EXPIRED = "Este envio expirou ou já foi concluído. Envie o arqui
 RESUME_NOT_RECEIVED = "O arquivo não chegou até nós. Envie de novo."
 RESUME_FILE_MISSING = "Nenhum arquivo de currículo foi enviado."
 RESUME_STORAGE_ERROR = "Não foi possível acessar o arquivo agora. Tente de novo em alguns minutos."
+RESUME_PUBLIC_WINDOW_CLOSED = "O prazo para anexar o currículo a esta candidatura terminou. Sua candidatura continua valendo."
+RESUME_PUBLIC_USE_PROFILE = "Para anexar o currículo, entre na sua conta e use \"Meu perfil\"."
+RESUME_PUBLIC_ALREADY_ON_FILE = "Já temos um currículo seu de outra candidatura, e ele vale também para esta vaga."
 
 IDENTITY_NOT_CONFIRMED = "Não foi possível confirmar sua identidade com os dados informados."
 CANDIDATES_ONLY = "Esta área é só para candidatos."

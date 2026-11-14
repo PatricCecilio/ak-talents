@@ -7,7 +7,10 @@ import { fieldBorderClass, fieldErrorClass } from '../components/ui/fieldHelpers
 import { Container } from '../components/Container'
 import { JobsLoading } from '../components/JobsLoading'
 import { LoadErrorState } from '../components/LoadErrorState'
+import { useFeatures } from '../hooks/useFeatures'
 import { ApiError } from '../services/api'
+import { RESUME_ACCEPT, RESUME_FORMATS_TEXT, formatFileSize, resumeFileError } from '../services/resumeFile'
+import { uploadPublicResume } from '../services/resumeService'
 import { jobHighlights } from '../services/jobFormat'
 import { buildJobPreviewMeta } from '../services/jobPreviewMeta'
 import { PRIVACY_POLICY_PATH } from '../services/privacyPolicy'
@@ -71,6 +74,11 @@ export function JobDetailPage() {
     neighborhood: '',
     privacy_accepted: false,
   })
+  // Optional résumé file (only when the file storage is on). Sent after the application, with its token.
+  const { resume_upload: resumeUploadOn } = useFeatures()
+  const [resumeChoice, setResumeChoice] = useState<File | null>(null)
+  const [resumeChoiceError, setResumeChoiceError] = useState('')
+  const [resumeOutcome, setResumeOutcome] = useState<{ tone: 'success' | 'info' | 'error'; message: string } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const firstFieldRef = useRef<HTMLInputElement>(null)
   const stepRef = useRef<HTMLDivElement>(null)
@@ -84,6 +92,33 @@ export function JobDetailPage() {
   function openApplicationForm() {
     setShowForm(true)
     setFocusRequest((request) => request + 1)
+  }
+
+  function chooseResume(file: File | undefined) {
+    if (!file) return
+    const problem = resumeFileError(file)
+    setResumeChoiceError(problem)
+    setResumeChoice(problem ? null : file)
+  }
+
+  // The application is already saved: a failed attachment never undoes it, it only says so.
+  async function attachResume(token: string, available: boolean | undefined, alreadyOnFile: boolean | undefined) {
+    if (!resumeChoice) return
+    if (alreadyOnFile) {
+      setResumeOutcome({ tone: 'info', message: 'Já temos um currículo seu de outra candidatura, e ele vale também para esta vaga.' })
+      return
+    }
+    if (!available) {
+      setResumeOutcome({ tone: 'error', message: 'Sua candidatura foi enviada, mas não foi possível anexar o currículo agora.' })
+      return
+    }
+    try {
+      await uploadPublicResume(token, resumeChoice)
+      setResumeOutcome({ tone: 'success', message: 'Currículo anexado à sua candidatura.' })
+    } catch (err) {
+      const reason = err instanceof Error ? ` ${err.message}` : ''
+      setResumeOutcome({ tone: 'error', message: `Sua candidatura foi enviada, mas o currículo não foi anexado.${reason}` })
+    }
   }
 
   async function loadScreeningQuestions(token: string): Promise<PublicScreeningQuestion[]> {
@@ -116,6 +151,7 @@ export function JobDetailPage() {
       const response = await createPublicApplication(slug, toPublicApplicationPayload(formValues))
       setScreeningToken(response.public_screening_token)
       setApplicationReference(response.application_reference)
+      await attachResume(response.public_screening_token, response.resume_upload_available, response.resume_already_on_file)
       const questions = response.screening_completed ? [] : await loadScreeningQuestions(response.public_screening_token)
       setScreeningQuestions(questions)
       setStep(stepAfterApplication(response.screening_completed, questions))
@@ -390,6 +426,24 @@ export function JobDetailPage() {
                   </label>
                 </div>
 
+                {resumeUploadOn ? (
+                  <div className="grid gap-2 text-sm font-bold text-ink-800">
+                    <label htmlFor="application_resume">Currículo (opcional)</label>
+                    <input
+                      id="application_resume"
+                      type="file"
+                      accept={RESUME_ACCEPT}
+                      aria-describedby="application_resume-help"
+                      onChange={(event) => chooseResume(event.target.files?.[0])}
+                      className="block w-full text-sm font-medium text-ink-700 file:mr-4 file:min-h-11 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-4 file:text-sm file:font-black file:text-ink-800 hover:file:border-gold-500"
+                    />
+                    <p id="application_resume-help" className="text-xs font-medium text-ink-600">
+                      {resumeChoice ? `${resumeChoice.name} · ${formatFileSize(resumeChoice.size)}` : `${RESUME_FORMATS_TEXT}.`}
+                    </p>
+                    <FieldError id="application_resume-error" message={resumeChoiceError} />
+                  </div>
+                ) : null}
+
                 <label htmlFor="application_privacy" className="flex gap-3 text-sm font-semibold leading-6 text-ink-700">
                   <input
                     id="application_privacy"
@@ -425,6 +479,11 @@ export function JobDetailPage() {
             {step === 'questions' ? (
               <div ref={stepRef} className="mt-8 scroll-mt-24 border-t border-slate-200 pt-8">
                 <Alert tone="success">Recebemos seus dados. Falta só responder as perguntas abaixo.</Alert>
+                {resumeOutcome ? (
+                  <div className="mt-3">
+                    <Alert tone={resumeOutcome.tone}>{resumeOutcome.message}</Alert>
+                  </div>
+                ) : null}
                 <form onSubmit={(event) => void handleScreeningSubmit(event)} className="mt-6 grid gap-5">
                   <div>
                     <h2 className="text-xl font-black text-ink-950">Perguntas da vaga</h2>
@@ -514,6 +573,11 @@ export function JobDetailPage() {
               <div ref={stepRef} className="mt-8 scroll-mt-24 rounded-lg border border-emerald-200 bg-emerald-50 p-6">
                 <h2 className="text-xl font-black text-ink-950">{APPLICATION_CONFIRMATION_TITLE}</h2>
                 <p className="mt-2 text-base leading-7 text-ink-700">{APPLICATION_CONFIRMATION_MESSAGE}</p>
+                {resumeOutcome ? (
+                  <div className="mt-4">
+                    <Alert tone={resumeOutcome.tone}>{resumeOutcome.message}</Alert>
+                  </div>
+                ) : null}
                 <Link
                   to="/vagas"
                   className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-brand-700 px-5 text-sm font-black text-white transition hover:bg-brand-600"

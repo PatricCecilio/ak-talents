@@ -4,6 +4,7 @@ import { AIResultList } from '../components/AIResultList'
 import { AiComingSoon } from '../components/AiComingSoon'
 import { FormField } from '../components/FormField'
 import { MyApplicationsSection } from '../components/candidate/MyApplicationsSection'
+import { ResumeFileField } from '../components/candidate/ResumeFileField'
 import { Alert, Button, Card, EmptyState, Input, LoadingSpinner, PageHeader } from '../components/ui'
 import { useFormState } from '../hooks/useFormState'
 import { useAiAvailable } from '../hooks/useAiAvailable'
@@ -22,7 +23,7 @@ import { getJobs } from '../services/jobService'
 import { LOGIN_CHOOSER_PATH } from '../services/loginDoors'
 import { getCandidateProfile, updateCandidateProfile } from '../services/profileService'
 import type { CandidateProfileAIResponse } from '../types/ai'
-import type { Job } from '../types/user'
+import type { Job, ResumeFile } from '../types/user'
 
 // Field -> input id, in screen order (focus goes to the first field with a problem).
 const PROFILE_FIELD_IDS: Record<keyof CandidateProfileFormValues, string> = {
@@ -89,6 +90,11 @@ export function CandidatePage() {
     resume_url: '',
   })
   const [profileEmail, setProfileEmail] = useState('')
+  const [resumeFile, setResumeFile] = useState<ResumeFile | null>(null)
+  // False while the file storage is not configured on the API: no file field anywhere.
+  const [resumeUploadEnabled, setResumeUploadEnabled] = useState(false)
+  // Job whose apply panel is open (résumé file + confirm). Only used when the file upload is on.
+  const [applyPanelJobId, setApplyPanelJobId] = useState<number | null>(null)
   const [profileErrors, setProfileErrors] = useState<CandidateProfileErrors>({})
 
   function changeProfileField(field: keyof CandidateProfileFormValues, value: string) {
@@ -114,6 +120,7 @@ export function CandidatePage() {
 
     try {
       await createApplication({ job_id: jobId })
+      setApplyPanelJobId(null)
       setSuccess('Candidatura enviada com sucesso.')
       setApplicationsRefreshKey((key) => key + 1)
     } catch (err) {
@@ -218,6 +225,8 @@ export function CandidatePage() {
             resume_url: profile.resume_url ?? '',
           })
           setProfileEmail(profile.email ?? '')
+          setResumeFile(profile.resume_file ?? null)
+          setResumeUploadEnabled(profile.resume_upload_enabled === true)
         }
       })
       .catch((err: unknown) => {
@@ -441,6 +450,8 @@ export function CandidatePage() {
             />
           </div>
 
+          {resumeUploadEnabled ? <ResumeFileField file={resumeFile} onChange={setResumeFile} /> : null}
+
           <button
             type="submit"
             disabled={isSavingProfile}
@@ -598,16 +609,48 @@ export function CandidatePage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  isLoading={applyingJobId === job.id}
-                  disabled={applyingJobId === job.id}
-                  onClick={() => void handleApply(job.id)}
-                  className="shrink-0"
-                >
-                  Candidatar-se
-                </Button>
+                {applyPanelJobId === job.id ? null : (
+                  <Button
+                    type="button"
+                    isLoading={applyingJobId === job.id}
+                    disabled={applyingJobId === job.id}
+                    // With the file upload on, open the panel first (the résumé file is optional).
+                    onClick={() => (resumeUploadEnabled ? setApplyPanelJobId(job.id) : void handleApply(job.id))}
+                    className="shrink-0"
+                  >
+                    Candidatar-se
+                  </Button>
+                )}
               </div>
+
+              {applyPanelJobId === job.id ? (
+                <div className="mt-6 grid gap-4 border-t border-slate-200 pt-6">
+                  <p className="text-base font-black text-ink-950">Enviar candidatura</p>
+                  <ResumeFileField
+                    file={resumeFile}
+                    onChange={setResumeFile}
+                    inputId={`apply_resume_file_${job.id}`}
+                    hint={
+                      resumeFile
+                        ? 'Este é o currículo do seu perfil e vai junto com a candidatura. Se quiser, troque antes de enviar.'
+                        : 'Opcional: anexe seu currículo (PDF, DOC, DOCX, JPG ou PNG, até 5 MB). Ele fica no seu perfil e vale para as próximas vagas.'
+                    }
+                  />
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      type="button"
+                      isLoading={applyingJobId === job.id}
+                      disabled={applyingJobId === job.id}
+                      onClick={() => void handleApply(job.id)}
+                    >
+                      Enviar candidatura
+                    </Button>
+                    <Button type="button" variant="ghost" disabled={applyingJobId === job.id} onClick={() => setApplyPanelJobId(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </Card>
           ))}
         </div>
