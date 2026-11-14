@@ -349,7 +349,7 @@ Copie do Resend o nome, o tipo e o valor de cada registro (os valores são da su
 - `EMAIL_FROM`: `AK Talent <nao-responda@aktalent.com.br>` (pública, `--no-sensitive`).
 - `EMAIL_REPLY_TO`: o e-mail de contato da AK que recebe as respostas (pública, `--no-sensitive`).
 
-Sem `RESEND_API_KEY` a API continua respondendo igual, mas nenhum e-mail sai (o log registra só que o envio foi pulado).
+Sem `RESEND_API_KEY` a função fica **desligada**: o site esconde o link "Esqueci minha senha" (pergunta à API em `GET /public/features`), a página `/esqueci-senha` aberta pelo endereço avisa que a recuperação ainda não está disponível, e `POST /auth/password/forgot` responde 503 com essa mensagem (igual para qualquer e-mail). Nada quebra; dá para publicar o código antes de configurar o Resend.
 
 ### I4. Banco e deploy
 

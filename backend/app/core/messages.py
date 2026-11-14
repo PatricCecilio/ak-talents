@@ -70,6 +70,9 @@ CANDIDATE_ACCOUNT_EMAIL = "Este candidato tem conta no site: o e-mail de acesso 
 CANDIDATE_ALREADY_IN_JOB = "Este candidato já está nesta vaga."
 JOB_NOT_OPEN_FOR_CANDIDATES = "Escolha uma vaga publicada ou em rascunho, de uma empresa ativa."
 MANUAL_AUTHORIZATION_REQUIRED = "Confirme que o candidato autorizou o uso dos dados dele pela AK Talent."
+PASSWORD_RESET_UNAVAILABLE = (
+    "A recuperação de senha por e-mail ainda não está disponível. Fale com a AK Talent para recuperar o acesso."
+)
 PASSWORD_RESET_REQUESTED = "Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha. Confira também a caixa de spam."
 PASSWORD_RESET_LINK_INVALID = "Este link não vale mais. Peça um novo em \"Esqueci minha senha\"."
 PASSWORD_TOO_SHORT = "A senha precisa ter pelo menos {minimum} caracteres."

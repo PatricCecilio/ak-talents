@@ -1,12 +1,28 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.rate_limit import PUBLIC_SCREENING_LIMIT, limiter
 from app.database.session import get_db
 from app.schemas.screening import PublicScreeningRead, ScreeningSubmitRequest, ScreeningSubmitResponse
 from app.services.screening_service import get_public_screening, submit_screening_answers_by_token
 
 router = APIRouter()
+
+
+class PublicFeatures(BaseModel):
+    """Optional features that depend on outside services. Off until their variables exist, so the code can go to
+    production first: the site hides the "Esqueci minha senha" link and the résumé file field while they are off."""
+
+    password_reset: bool
+    resume_upload: bool
+
+
+@router.get("/features", response_model=PublicFeatures)
+def get_public_features(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return PublicFeatures(password_reset=settings.password_reset_enabled, resume_upload=settings.resume_storage_enabled)
 
 
 @router.get("/applications/{token}/screening", response_model=PublicScreeningRead)

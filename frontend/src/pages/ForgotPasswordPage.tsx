@@ -3,11 +3,15 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FormField } from '../components/FormField'
 import { Alert, Button } from '../components/ui'
+import { useFeatures } from '../hooks/useFeatures'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { requestPasswordReset } from '../services/authService'
 import { backToLogin } from '../services/passwordReset'
 
 const linkClass = 'font-bold text-brand-700 underline underline-offset-2 hover:text-brand-600'
+
+export const PASSWORD_RESET_OFF_MESSAGE =
+  'A recuperação de senha por e-mail ainda não está disponível. Fale com a AK Talent para recuperar o acesso.'
 
 // "Esqueci minha senha" (candidates and the AK team). The answer never says whether the account exists.
 export function ForgotPasswordPage() {
@@ -17,6 +21,9 @@ export function ForgotPasswordPage() {
   const [sent, setSent] = useState('')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const features = useFeatures()
+  // Opened by its address while e-mail sending is off: say so instead of a form that cannot work.
+  const isOff = features.loaded && !features.password_reset
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,7 +42,14 @@ export function ForgotPasswordPage() {
   return (
     <AuthLayout title="Esqueci minha senha" subtitle="Enviamos um link para você criar uma nova senha." showHighlights={false}>
       <meta name="robots" content="noindex, nofollow" />
-      {sent ? (
+      {isOff ? (
+        <div className="grid gap-5">
+          <Alert tone="info">{PASSWORD_RESET_OFF_MESSAGE}</Alert>
+          <Link to={loginPath} className={linkClass}>
+            Voltar para o login
+          </Link>
+        </div>
+      ) : sent ? (
         <div className="grid gap-5">
           <Alert tone="success">{sent}</Alert>
           <p className="text-sm text-ink-600">O link vale por 30 minutos e só pode ser usado uma vez.</p>

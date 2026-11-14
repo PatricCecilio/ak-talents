@@ -99,6 +99,11 @@ class Settings(BaseSettings):
         return self.BACKEND_CORS_ORIGIN_REGEX.strip() or None
 
     @property
+    def password_reset_enabled(self) -> bool:
+        """"Esqueci minha senha" only works when e-mails can actually be sent."""
+        return bool(self.RESEND_API_KEY.strip())
+
+    @property
     def resume_storage_enabled(self) -> bool:
         return all(
             value.strip()

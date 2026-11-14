@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_user
-from app.api.routes import auth
+from app.api.routes import auth, public
 from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.core.rate_limit import limiter
@@ -68,10 +68,14 @@ class PasswordResetTestCase(unittest.TestCase):
         patcher = mock.patch.object(email_service, "send_email", side_effect=self._capture)
         # The service imported the function by name: patch it there too.
         patcher_service = mock.patch("app.services.password_reset_service.send_email", side_effect=self._capture)
+        # The feature is on only with a Resend key (the e-mails themselves are captured above).
+        patcher_key = mock.patch.object(settings, "RESEND_API_KEY", "re_teste")
         patcher.start()
         patcher_service.start()
+        patcher_key.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(patcher_service.stop)
+        self.addCleanup(patcher_key.stop)
 
     def _capture(self, to, subject, text, html):
         self.sent.append({"to": to, "subject": subject, "text": text, "html": html})
@@ -162,11 +166,47 @@ class PasswordResetTestCase(unittest.TestCase):
         done = self.client.post("/auth/password/reset", json={"token": token, "password": "senha-bem-longa-1"})
         self.assertEqual(done.json()["login_path"], "/recrutamento")
 
+    def test_without_resend_key_the_feature_is_off_with_a_clear_message(self) -> None:
+        with mock.patch.object(settings, "RESEND_API_KEY", " "):
+            for email in ("ana@example.com", "ninguem@example.com"):
+                response = self.forgot(email)
+                # Same answer for every e-mail (nothing about the account), never a 500 or a promise of an e-mail.
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(
+                    response.json()["detail"],
+                    "A recuperação de senha por e-mail ainda não está disponível. Fale com a AK Talent para recuperar o acesso.",
+                )
+        self.assertEqual(self.sent, [])
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(PasswordResetToken).count(), 0)
+
     def test_candidate_minimum_is_eight(self) -> None:
         self.forgot("ana@example.com")
         response = self.client.post("/auth/password/reset", json={"token": self.link_token(), "password": "1234567"})
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["detail"], "A senha precisa ter pelo menos 8 caracteres.")
+
+
+class PublicFeaturesTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        api = FastAPI()
+        api.include_router(public.router, prefix="/public")
+        self.client = TestClient(api)
+
+    def test_features_follow_the_variables(self) -> None:
+        with mock.patch.multiple(settings, RESEND_API_KEY="", STORAGE_ACCESS_KEY_ID=""):
+            response = self.client.get("/public/features")
+            self.assertEqual(response.json(), {"password_reset": False, "resume_upload": False})
+            self.assertEqual(response.headers["cache-control"], "public, max-age=60")
+        with mock.patch.multiple(
+            settings,
+            RESEND_API_KEY="re_x",
+            STORAGE_ENDPOINT_URL="https://x.r2.cloudflarestorage.com",
+            STORAGE_BUCKET="b",
+            STORAGE_ACCESS_KEY_ID="k",
+            STORAGE_SECRET_ACCESS_KEY="s",
+        ):
+            self.assertEqual(self.client.get("/public/features").json(), {"password_reset": True, "resume_upload": True})
 
 
 class EmailServiceTestCase(unittest.TestCase):

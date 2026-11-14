@@ -5,6 +5,7 @@ import { GoogleSignInButton } from '../components/auth/GoogleSignInButton'
 import { FormField } from '../components/FormField'
 import { HireContactLink } from '../components/HireContactLink'
 import { Alert, Button } from '../components/ui'
+import { useFeatures } from '../hooks/useFeatures'
 import { useFormState } from '../hooks/useFormState'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { authenticate, startSession } from '../services/authService'
@@ -22,6 +23,8 @@ export function LoginDoorPage({ door }: { door: LoginDoor }) {
   const copy = DOOR_COPY[door]
   const { values, updateField } = useFormState({ email: '', password: '' })
   const [isLoading, setIsLoading] = useState(false)
+  // Without e-mail sending (RESEND_API_KEY) on the API, the link is not shown.
+  const { password_reset: passwordResetOn } = useFeatures()
   // Coming back from Google with a refusal (?erro=...): shown once, in Portuguese.
   const [searchParams] = useSearchParams()
   const [error, setError] = useState(() => googleErrorMessage(searchParams.get('erro')))
@@ -110,7 +113,7 @@ export function LoginDoorPage({ door }: { door: LoginDoor }) {
           autoComplete="current-password"
           onChange={(value) => updateField('password', value)}
         />
-        {forgotPasswordLink(door) ? (
+        {passwordResetOn && forgotPasswordLink(door) ? (
           <Link to={forgotPasswordLink(door) ?? ''} className={`-mt-3 w-fit text-sm ${linkClass}`}>
             Esqueci minha senha
           </Link>

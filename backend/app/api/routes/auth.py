@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core import messages
+from app.core.config import settings
 from app.core.rate_limit import LOGIN_LIMIT, PASSWORD_FORGOT_LIMIT, PASSWORD_RESET_LIMIT, REGISTER_LIMIT, limiter
 from app.database.session import get_db
 from app.schemas.auth import (
@@ -40,7 +41,11 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
 @router.post("/password/forgot", response_model=MessageResponse)
 @limiter.limit(PASSWORD_FORGOT_LIMIT)
 def forgot_password(request: Request, payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    """Always the same answer, whether the account exists or not (the e-mail goes only when it applies)."""
+    """Always the same answer, whether the account exists or not (the e-mail goes only when it applies).
+    Without RESEND_API_KEY the feature is off: a clear 503 (the same for every e-mail) instead of promising an e-mail
+    that would never arrive. The site hides the link (GET /public/features)."""
+    if not settings.password_reset_enabled:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=messages.PASSWORD_RESET_UNAVAILABLE)
     request_password_reset(db, str(payload.email))
     return MessageResponse(message=messages.PASSWORD_RESET_REQUESTED)
 
