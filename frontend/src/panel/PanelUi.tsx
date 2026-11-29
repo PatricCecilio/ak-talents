@@ -19,6 +19,12 @@ const ICONS: Record<string, string[]> = {
   alert: ['M12 3 2 20h20Z', 'M12 10v4', 'M12 17h.01'],
   chevronLeft: ['M15 6l-6 6 6 6'],
   chevronRight: ['M9 6l6 6-6 6'],
+  file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4'],
+  download: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
+  expand: ['M14 4h6v6', 'M20 4l-7 7', 'M10 20H4v-6', 'M4 20l7-7'],
+  upload: ['M12 20V9', 'M7 14l5-5 5 5', 'M5 4h14'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
+  check: ['M5 12.5 10 17l9-10'],
 }
 
 export function PanelIcon({ name, className = 'h-5 w-5' }: { name: keyof typeof ICONS | string; className?: string }) {

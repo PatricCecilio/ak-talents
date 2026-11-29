@@ -204,6 +204,10 @@ export interface ResumeFile {
   type: ResumeFileType
   size: number
   uploaded_at?: string | null
+  /** True when the AK team attached it in the panel (false: the candidate sent it). */
+  uploaded_by_team?: boolean
+  /** Team member who attached it: only in the panel. */
+  uploaded_by_name?: string | null
 }
 
 export interface ResumeUploadTicket {
@@ -219,6 +223,8 @@ export interface ResumeLink {
   url: string
   expires_in: number
   file_name: string
+  /** The link shows the file in the page (PDF, photos, panel only); false: it downloads. */
+  inline?: boolean
 }
 
 export interface CandidateProfilePayload {

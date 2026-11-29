@@ -57,6 +57,9 @@ test('privacy page is routed and covers the required topics, with the real compa
     'Currículo em arquivo',
     '<strong>Cloudflare:</strong>',
     '<strong>Transferência internacional:</strong> a Cloudflare pode guardar o arquivo em servidores fora do Brasil',
+    // The team may attach the file for the candidate (panel), recording who did it.
+    '<strong>Currículo anexado pela equipe:</strong>',
+    'Fica registrado quem da equipe anexou',
     '<strong>Quem acessa:</strong> você',
     '<strong>Por quanto tempo:</strong>',
     '<strong>Como excluir:</strong>',

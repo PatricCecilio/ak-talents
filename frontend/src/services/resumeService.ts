@@ -47,3 +47,32 @@ export function uploadPublicResume(token: string, file: File): Promise<ResumeFil
 export function openResumeLink(link: ResumeLink): void {
   window.location.assign(link.url)
 }
+
+// --- panel (AK team): the same access rule as the page it is on, the application or the candidate profile ---------
+
+export type PanelResumeSource = { kind: 'application'; id: number } | { kind: 'candidate'; id: number }
+
+function panelResumePath(source: PanelResumeSource): string {
+  return source.kind === 'application' ? `/panel/applications/${source.id}/resume` : `/panel/candidates/${source.id}/resume`
+}
+
+/** A fresh 5-minute link. inline: PDF and photos shown in the page; Word files always download. */
+export function getPanelResumeLink(source: PanelResumeSource, view: 'inline' | 'download'): Promise<ResumeLink> {
+  return apiRequest<ResumeLink>(`${panelResumePath(source)}/link?view=${view}`)
+}
+
+/** Attach or replace the candidate's file (same checks as the candidate's own upload; records who attached it). */
+export function uploadPanelResume(source: PanelResumeSource, file: File): Promise<ResumeFile> {
+  return upload(panelResumePath(source), file, true)
+}
+
+export function removePanelResume(source: PanelResumeSource): Promise<void> {
+  return apiRequest<void>(panelResumePath(source), { method: 'DELETE' })
+}
+
+/** Opens the file in a new tab (full screen). Falls back to this tab when the browser blocks new tabs. */
+export function openResumeInNewTab(link: ResumeLink): void {
+  const opened = window.open(link.url, '_blank')
+  if (opened) opened.opener = null
+  else window.location.assign(link.url)
+}

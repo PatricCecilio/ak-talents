@@ -27,4 +27,10 @@ export function resumeTypeLabel(type: string): string {
   return TYPE_LABELS[type] ?? 'Arquivo'
 }
 
+/** Panel: "Enviado pelo candidato · 12/11/2026" or "Anexado por Rita Lima · 12/11/2026". */
+export function resumeOrigin(file: { uploaded_by_team?: boolean; uploaded_by_name?: string | null; uploaded_at?: string | null }): string {
+  const who = file.uploaded_by_team ? `Anexado por ${file.uploaded_by_name || 'equipe AK Talent'}` : 'Enviado pelo candidato'
+  return file.uploaded_at ? `${who} · ${new Date(file.uploaded_at).toLocaleDateString('pt-BR')}` : who
+}
+
 export const UPLOAD_NETWORK_ERROR = 'Não foi possível enviar o arquivo. Confira sua internet e tente de novo.'

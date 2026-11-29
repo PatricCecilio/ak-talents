@@ -1,6 +1,15 @@
 {
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-src 'self' https://accounts.google.com https://www.appintelli.com.br https://*.r2.cloudflarestorage.com https://vercel.live; img-src 'self' data: blob: https://www.appintelli.com.br https://*.r2.cloudflarestorage.com https://vercel.live https://vercel.com"
+        }
+      ]
+    },
+    {
       "source": "/equipe",
       "headers": [
         {

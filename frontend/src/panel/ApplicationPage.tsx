@@ -16,7 +16,7 @@ import { AboutJob } from './AboutJob'
 import { getPanelJob } from './panelApi'
 import { PANEL_BASE } from './panelFormat'
 import { CandidateLinks } from './PanelUi'
-import { ViewResumeButton } from './ViewResumeButton'
+import { ResumePanel } from './ResumePanel'
 import type { PanelJobDetail } from './types'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -49,7 +49,7 @@ export function ApplicationPage() {
   const [noteKind, setNoteKind] = useState<NoteKind>('anotacao')
   const [noteError, setNoteError] = useState('')
   const [isSavingNote, setIsSavingNote] = useState(false)
-  const { screening: screeningOn } = useFeatures()
+  const { screening: screeningOn, resume_upload: resumeUploadOn } = useFeatures()
 
   useEffect(() => {
     let active = true
@@ -168,7 +168,6 @@ export function ApplicationPage() {
             </p>
           ) : null}
           <CandidateLinks candidate={candidate} />
-          <ViewResumeButton file={candidate.resume_file} source={{ kind: 'application', id: detail.id }} />
           {!candidate.has_account ? <p className="text-xs text-ink-600">Candidatura feita pelo site, sem conta.</p> : null}
         </Section>
 
@@ -176,6 +175,15 @@ export function ApplicationPage() {
           {job ? <AboutJob job={job} /> : <p className="text-sm text-ink-600">Carregando a vaga…</p>}
         </Section>
       </div>
+
+      {/* The file shown in the page (PDF, photo) or "Baixar" (Word); the team can attach, replace and remove it. */}
+      <ResumePanel
+        file={candidate.resume_file}
+        source={{ kind: 'application', id: detail.id }}
+        candidateName={candidate.name}
+        canEdit={resumeUploadOn}
+        onChange={(file) => setDetail({ ...detail, candidate: { ...candidate, resume_file: file } })}
+      />
 
       {screeningOn || detail.finalist_summary ? (
         <div className="grid gap-5 lg:grid-cols-2">

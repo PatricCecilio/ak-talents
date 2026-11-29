@@ -257,6 +257,11 @@ test('admin only: hide/show an application and deactivate/reactivate a candidate
 
 test('candidate profile (panel): the applications table scrolls inside its card on phones, no card is cut', () => {
   const page = readFileSync(new URL('../src/panel/CandidateProfilePage.tsx', import.meta.url), 'utf8')
-  assert.match(page, /grid grid-cols-\[minmax\(0,1fr\)\] gap-3 [^"]*xl:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1\.6fr\)\]/)
+  assert.match(page, /grid grid-cols-\[minmax\(0,1fr\)\] gap-3 [^"]*xl:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1fr\)\]/)
+  // Wide screens: Dados and Candidaturas on the left, the résumé on the right; phones: Dados, Currículo, Candidaturas.
+  assert.match(page, /<div className="contents xl:flex xl:flex-col xl:gap-3 fit:min-h-0">/)
+  assert.match(page, /title="Dados" className="order-1/)
+  assert.match(page, /className="order-3 fit:min-h-0 fit:flex-1"/)
+  assert.match(page, /className="order-2 xl:order-none"/)
   assert.match(page, /<div className="overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[34rem\]/)
 })

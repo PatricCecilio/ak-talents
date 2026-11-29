@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatPhone } from '../services/adminForms'
+import { useFeatures } from '../hooks/useFeatures'
 import { getCurrentUser } from '../services/authService'
 import { formatDateTime, whatsappLink } from '../services/pipelineFormat'
 import { EditCandidateDialog, EraseCandidateDialog } from './CandidateDialogs'
 import { getCandidate } from './panelApi'
 import { PANEL_BASE, STAGE_TONES, cardSubtitle, initials, shortAge } from './panelFormat'
 import { ActionsMenu, CandidateLinks, PanelCard, Pill, type MenuAction } from './PanelUi'
-import { ViewResumeButton } from './ViewResumeButton'
+import { ResumePanel } from './ResumePanel'
 import { panelFocus } from './panelStyles'
 import { ReferDialog } from './ReferDialog'
 import type { CandidateDetail } from './types'
@@ -24,6 +25,7 @@ export function CandidateProfilePage() {
   const [editing, setEditing] = useState(false)
   const [referring, setReferring] = useState(false)
   const [erasing, setErasing] = useState(false)
+  const { resume_upload: resumeUploadOn } = useFeatures()
 
   const load = useCallback(() => {
     getCandidate(Number(candidateId))
@@ -77,57 +79,69 @@ export function CandidateProfilePage() {
       {message ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
 
       {/* minmax(0, …): the applications table (min 34rem) scrolls inside its card instead of widening the grid past
-          the screen on phones, which used to cut both cards on the right. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 fit:min-h-0 fit:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <PanelCard title="Dados">
-          <dl className="grid gap-3 overflow-y-auto px-5 pb-5 text-sm">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">{label}</dt>
-                <dd className="mt-0.5 break-words text-ink-950">{value}</dd>
-              </div>
-            ))}
-            <CandidateLinks candidate={candidate} />
-            <ViewResumeButton file={candidate.resume_file} source={{ kind: 'candidate', id: candidate.id }} />
-            {candidate.skills ? (
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">Habilidades</dt>
-                <dd className="mt-0.5 whitespace-pre-line text-ink-950">{candidate.skills}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </PanelCard>
-        <PanelCard title={`Candidaturas (${candidate.applications.length})`} className="fit:min-h-0">
-          <div className="overflow-x-auto fit:min-h-0 fit:flex-1 fit:overflow-y-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
-              <thead className="sticky top-0 bg-[#faf8f4] text-xs font-semibold text-ink-600">
-                <tr>
-                  {['Vaga', 'Empresa', 'Etapa', 'Na etapa há'].map((label) => (
-                    <th key={label} className="px-4 py-2.5 font-semibold first:pl-5">{label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {candidate.applications.length === 0 ? (
+          the screen on phones, which used to cut both cards on the right.
+          Wide screens: Dados and Candidaturas on the left, the résumé on the right. Phones: Dados, Currículo, Candidaturas
+          (the left column is "contents" there, so its cards are ordered with the résumé). */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 fit:min-h-0 fit:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="contents xl:flex xl:flex-col xl:gap-3 fit:min-h-0">
+          <PanelCard title="Dados" className="order-1 fit:max-h-[55%]">
+            <dl className="grid gap-3 overflow-y-auto px-5 pb-5 text-sm">
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">{label}</dt>
+                  <dd className="mt-0.5 break-words text-ink-950">{value}</dd>
+                </div>
+              ))}
+              <CandidateLinks candidate={candidate} />
+              {candidate.skills ? (
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">Habilidades</dt>
+                  <dd className="mt-0.5 whitespace-pre-line text-ink-950">{candidate.skills}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </PanelCard>
+          <PanelCard title={`Candidaturas (${candidate.applications.length})`} className="order-3 fit:min-h-0 fit:flex-1">
+            <div className="overflow-x-auto fit:min-h-0 fit:flex-1 fit:overflow-y-auto">
+              <table className="w-full min-w-[34rem] text-left text-sm">
+                <thead className="sticky top-0 bg-[#faf8f4] text-xs font-semibold text-ink-600">
                   <tr>
-                    <td colSpan={4} className="px-5 py-6 text-center text-ink-600">Ainda sem candidatura. Use “Indicar” a partir de outra vaga ou cadastre-o numa vaga.</td>
+                    {['Vaga', 'Empresa', 'Etapa', 'Na etapa há'].map((label) => (
+                      <th key={label} className="px-4 py-2.5 font-semibold first:pl-5">{label}</th>
+                    ))}
                   </tr>
-                ) : null}
-                {candidate.applications.map((application) => (
-                  <tr key={application.id} className="cursor-pointer hover:bg-[#faf8f4]" onClick={() => navigate(`${PANEL_BASE}/candidaturas/${application.id}`)}>
-                    <td className="px-4 py-2.5 pl-5 font-semibold text-ink-950">
-                      <Link to={`${PANEL_BASE}/candidaturas/${application.id}`} className={panelFocus} onClick={(event) => event.stopPropagation()}>{application.job_title}</Link>
-                      {application.is_hidden ? <span className="ml-2 text-xs text-ink-400">(oculta)</span> : null}
-                    </td>
-                    <td className="px-4 py-2.5 text-ink-700">{application.company_name}</td>
-                    <td className="px-4 py-2.5"><Pill tone={STAGE_TONES[application.stage]}>{application.stage_label}</Pill></td>
-                    <td className="px-4 py-2.5 text-ink-700">{shortAge(application.stage_updated_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </PanelCard>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {candidate.applications.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-5 py-6 text-center text-ink-600">Ainda sem candidatura. Use “Indicar” a partir de outra vaga ou cadastre-o numa vaga.</td>
+                    </tr>
+                  ) : null}
+                  {candidate.applications.map((application) => (
+                    <tr key={application.id} className="cursor-pointer hover:bg-[#faf8f4]" onClick={() => navigate(`${PANEL_BASE}/candidaturas/${application.id}`)}>
+                      <td className="px-4 py-2.5 pl-5 font-semibold text-ink-950">
+                        <Link to={`${PANEL_BASE}/candidaturas/${application.id}`} className={panelFocus} onClick={(event) => event.stopPropagation()}>{application.job_title}</Link>
+                        {application.is_hidden ? <span className="ml-2 text-xs text-ink-400">(oculta)</span> : null}
+                      </td>
+                      <td className="px-4 py-2.5 text-ink-700">{application.company_name}</td>
+                      <td className="px-4 py-2.5"><Pill tone={STAGE_TONES[application.stage]}>{application.stage_label}</Pill></td>
+                      <td className="px-4 py-2.5 text-ink-700">{shortAge(application.stage_updated_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </PanelCard>
+        </div>
+        <ResumePanel
+          file={candidate.resume_file}
+          source={{ kind: 'candidate', id: candidate.id }}
+          candidateName={candidate.name}
+          canEdit={resumeUploadOn}
+          onChange={(file) => setCandidate({ ...candidate, resume_file: file })}
+          className="order-2 xl:order-none"
+          viewerClassName="h-[72vh] min-h-[26rem] fit:h-auto fit:min-h-[20rem] fit:flex-1"
+        />
       </div>
 
       {editing ? (

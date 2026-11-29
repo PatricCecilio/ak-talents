@@ -98,6 +98,7 @@ export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resum
             </span>
             <span className="text-xs text-ink-600">
               {resumeTypeLabel(file.type)} · {formatFileSize(file.size)}
+              {file.uploaded_by_team ? ' · Anexado pela equipe AK Talent' : ''}
             </span>
           </p>
           <div className="flex flex-wrap gap-2">

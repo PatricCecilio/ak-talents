@@ -456,7 +456,7 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 
 1. **Migrações:** a `0016_password_reset` (recuperação de senha) e a `0017_resume_files` precisam estar aplicadas **antes** do deploy da API que traz `/candidates/me/resume/*` (`backend/scripts/migrar-producao.ps1`, seção A5; o `upgrade head` aplica as duas). Confira antes e depois com `backend/scripts/ver-versao-producao.ps1`. A 0017 só acrescenta: em `candidates`, `resume_file_key`, `resume_file_name`, `resume_file_type`, `resume_file_size` e `resume_file_uploaded_at` (todas opcionais), e a tabela `resume_uploads` (cada envio; também conta o limite por hora). O `resume_url` (link do currículo) não muda.
 2. **Variáveis** (J6) e **redeploy** do `ak-talent-api`. A API passa a precisar de `boto3` e `pillow` (já no `requirements.txt`).
-3. A **Política de Privacidade** já cita a Cloudflare (seção 5, "Currículo em arquivo": onde fica, transferência internacional, quem acessa, prazo e exclusão; versão 2026-11-14). Quem aceitar a partir do deploy fica registrado com essa versão.
+3. A **Política de Privacidade** já cita a Cloudflare (seção 5, "Currículo em arquivo": onde fica, transferência internacional, quem acessa, prazo e exclusão; versão 2026-11-14, e 2026-11-29 com o currículo anexado pela equipe). Quem aceitar a partir do deploy fica registrado com essa versão.
 
 ### J8. Conferir
 
@@ -485,6 +485,12 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **Limites:** 40 arquivos por hora por pessoa da equipe (`STAFF_RESUME_UPLOADS_PER_HOUR`) e 120 pedidos por hora por IP. Os envios da equipe não gastam o limite do candidato.
 - **Ver na tela:** `GET .../resume/link?view=inline` devolve um link de 5 minutos que **mostra** PDF, JPG e PNG (Content-Disposition `inline`, com o tipo detectado nos bytes do arquivo). DOC/DOCX sempre baixam. O link do próprio candidato continua baixando. Os links do painel têm limite de 300 por hora por IP (cada candidatura aberta pede um).
 - **Log da API:** cada anexo, remoção e abertura registra os ids do candidato e de quem fez (sem dados pessoais).
+- **Painel (etapa 3):** no perfil do candidato e na candidatura, o cartão "Currículo" mostra o PDF no visualizador do próprio navegador (computador) ou um cartão com "Abrir em tela cheia" (celular), a foto direto na página e, para Word, o nome e "Baixar". Nada de visualizador de terceiros. Trocar um arquivo enviado pelo candidato pede confirmação.
+- **CSP do site** (`frontend/vercel.json`, todas as páginas): só restringe quadros e imagens; scripts, estilos e chamadas à API não mudam.
+  - `frame-src`: o próprio site, `accounts.google.com` (botão "Continuar com o Google"), `www.appintelli.com.br` (chat), `*.r2.cloudflarestorage.com` (PDF do currículo) e `vercel.live` (barra da Vercel nos deploys de preview).
+  - `img-src`: o próprio site, `data:`, `blob:`, `www.appintelli.com.br`, `*.r2.cloudflarestorage.com` (foto do currículo), `vercel.live` e `vercel.com`.
+  - Se um serviço novo precisar abrir em quadro ou mostrar imagem de outro endereço, inclua o endereço aqui (o navegador bloqueia e mostra o aviso no console).
+- **Política de Privacidade:** versão 2026-11-29, com o parágrafo "Currículo anexado pela equipe" na seção 5.
 
 ---
 
@@ -494,7 +500,7 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - [ ] `JWT_SECRET_KEY` forte (a API não sobe sem ele).
 - [ ] Migrações aplicadas (A5) e primeiro admin criado (C).
 - [ ] Site com `VITE_API_BASE_URL` e AppIntelli em Production, redeploy feito; `/vagas` sem erro.
-- [x] Política de Privacidade preenchida (razão social, CNPJ, e-mail de contato, prazos de retenção, login com Google e relatório enviado pela AK ao cliente, Resend e currículo em arquivo na Cloudflare; versão 2026-11-14).
+- [x] Política de Privacidade preenchida (razão social, CNPJ, e-mail de contato, prazos de retenção, login com Google e relatório enviado pela AK ao cliente, Resend, currículo em arquivo na Cloudflare e anexado pela equipe; versão 2026-11-29).
 - [ ] `VITE_WHATSAPP_URL` com o WhatsApp comercial (botão "Quero contratar").
 - [ ] Mensagem de boas-vindas do chat ajustada no painel do AppIntelli.
 - [ ] `VITE_APPINTELLI_SCREENING_ENABLED` desligada, a não ser que a verificação F tenha mostrado as chamadas `/integrations/appintelli/...` com 200.

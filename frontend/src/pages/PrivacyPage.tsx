@@ -196,6 +196,13 @@ export function PrivacyPage() {
             enviado pela AK Talent (seção 4).
           </p>
           <p>
+            <strong>Currículo anexado pela equipe:</strong> a administração da AK Talent ou a recrutadora responsável por
+            uma vaga em que você se candidatou também pode anexar, trocar ou remover o arquivo do seu currículo, por exemplo
+            quando você o manda por WhatsApp ou e-mail. Fica registrado quem da equipe anexou, e valem as mesmas regras desta
+            seção (tipo conferido, dados escondidos das fotos apagados, quem acessa e por quanto tempo). Na sua conta, ele
+            aparece como "Anexado pela equipe AK Talent", e você pode trocá-lo ou removê-lo quando quiser.
+          </p>
+          <p>
             <strong>Por quanto tempo:</strong> pelo mesmo prazo dos dados de candidatura (seção 6). Quando você troca o
             arquivo, o anterior é apagado na hora. Envios que não chegaram a ser concluídos são apagados em até 1 dia.
           </p>
