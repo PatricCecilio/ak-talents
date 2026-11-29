@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core import messages
+from app.core.config import settings
 from app.models.application import Application
 from app.models.screening import ScreeningAnswer, ScreeningQuestion
 from app.models.user import User
@@ -85,12 +86,24 @@ def _answer_to_appintelli_read(answer: ScreeningAnswer) -> AppIntelliScreeningAn
     )
 
 
+def screening_enabled() -> bool:
+    """Screening questions are off (SCREENING_QUESTIONS_ENABLED): every job behaves as a job without questions.
+    Nothing is deleted, so turning it back on brings the questions and the answers back."""
+    return settings.SCREENING_QUESTIONS_ENABLED
+
+
+def _require_screening_enabled() -> None:
+    if not screening_enabled():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=messages.SCREENING_DISABLED)
+
+
 def list_admin_screening_questions(
     db: Session,
     current_user: User,
     job_id: int,
 ) -> list[ScreeningQuestionRead]:
     require_staff(current_user)
+    _require_screening_enabled()
     job_for(db, current_user, job_id)
     return [
         _question_to_read(question)
@@ -108,6 +121,7 @@ def replace_admin_screening_questions(
     questions: list[ScreeningQuestionCreate],
 ) -> list[ScreeningQuestionRead]:
     require_staff(current_user)
+    _require_screening_enabled()
     job_for(db, current_user, job_id)
 
     existing = db.query(ScreeningQuestion).filter(ScreeningQuestion.job_id == job_id).all()
@@ -141,13 +155,7 @@ def replace_admin_screening_questions(
 
 
 def list_public_screening_questions(db: Session, job_id: int) -> list[PublicScreeningQuestionRead]:
-    questions = (
-        db.query(ScreeningQuestion)
-        .filter(ScreeningQuestion.job_id == job_id, ScreeningQuestion.is_active.is_(True))
-        .order_by(ScreeningQuestion.sort_order, ScreeningQuestion.id)
-        .all()
-    )
-    return [_question_to_public_read(question) for question in questions]
+    return [_question_to_public_read(question) for question in _active_questions_for_job(db, job_id)]
 
 
 def _is_missing_answer(question: ScreeningQuestion, answer: ScreeningAnswer | None) -> bool:
@@ -196,6 +204,8 @@ def get_application_by_appintelli_reference(db: Session, reference: str) -> Appl
 
 
 def _active_questions_for_job(db: Session, job_id: int) -> list[ScreeningQuestion]:
+    if not screening_enabled():
+        return []
     return (
         db.query(ScreeningQuestion)
         .filter(ScreeningQuestion.job_id == job_id, ScreeningQuestion.is_active.is_(True))
@@ -331,12 +341,7 @@ def _submit_screening_answers_for_application(
     application: Application,
     payload: ScreeningSubmitRequest,
 ) -> ScreeningSubmitResponse:
-    questions = (
-        db.query(ScreeningQuestion)
-        .filter(ScreeningQuestion.job_id == application.job_id, ScreeningQuestion.is_active.is_(True))
-        .order_by(ScreeningQuestion.sort_order, ScreeningQuestion.id)
-        .all()
-    )
+    questions = _active_questions_for_job(db, application.job_id)
     if not questions:
         _evaluate_and_advance(db, application, questions, {})
         db.commit()

@@ -19,12 +19,17 @@ class PublicFeatures(BaseModel):
 
     password_reset: bool
     resume_upload: bool
+    screening: bool
 
 
 @router.get("/features", response_model=PublicFeatures)
 def get_public_features(response: Response):
     response.headers["Cache-Control"] = "public, max-age=60"
-    return PublicFeatures(password_reset=settings.password_reset_enabled, resume_upload=settings.resume_storage_enabled)
+    return PublicFeatures(
+        password_reset=settings.password_reset_enabled,
+        resume_upload=settings.resume_storage_enabled,
+        screening=settings.SCREENING_QUESTIONS_ENABLED,
+    )
 
 
 @router.get("/applications/{token}/screening", response_model=PublicScreeningRead)

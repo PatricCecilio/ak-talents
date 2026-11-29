@@ -6,6 +6,7 @@ import { BrandNotice } from '../components/brand/BrandNotice'
 import { brandCard, brandHeading, brandInput } from '../components/brand/styles'
 import { MoveStageDialog } from '../components/recruiter/MoveStageDialog'
 import { StageBadge } from '../components/recruiter/StageBadge'
+import { useFeatures } from '../hooks/useFeatures'
 import { formatPhone } from '../services/adminForms'
 import { moveResultNote } from '../services/hireDefaults'
 import { NOTE_KIND_OPTIONS, formatDateTime, formatDaysAgo, formatScreeningStatus, whatsappLink, type NoteKind } from '../services/pipelineFormat'
@@ -48,6 +49,7 @@ export function ApplicationPage() {
   const [noteKind, setNoteKind] = useState<NoteKind>('anotacao')
   const [noteError, setNoteError] = useState('')
   const [isSavingNote, setIsSavingNote] = useState(false)
+  const { screening: screeningOn } = useFeatures()
 
   useEffect(() => {
     let active = true
@@ -175,35 +177,40 @@ export function ApplicationPage() {
         </Section>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className={detail.finalist_summary ? '' : 'lg:col-span-2'}>
-          <Section title="Triagem">
-            <p className="text-sm font-semibold text-ink-950">
-              {formatScreeningStatus(screening.status)}
-              {screening.score !== null && (screening.status === 'QUALIFIED' || screening.status === 'NOT_MATCHED') ? ` · ${screening.score}% das regras atendidas` : ''}
-            </p>
-            {screening.summary ? <p className="text-sm text-ink-600">{screening.summary}</p> : null}
-            {screening.answers.length ? (
-              <dl className="grid gap-2 text-sm">
-                {screening.answers.map((item) => (
-                  <div key={item.question} className="rounded-lg bg-slate-50 px-3 py-2">
-                    <dt className="text-ink-600">{item.question}</dt>
-                    <dd className="font-semibold text-ink-950">{item.answer || '—'}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-ink-600">Sem respostas de triagem.</p>
-            )}
-          </Section>
-        </div>
+      {screeningOn || detail.finalist_summary ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {/* Screening answers only while SCREENING_QUESTIONS_ENABLED is on (they stay in the database). */}
+          {screeningOn ? (
+            <div className={detail.finalist_summary ? '' : 'lg:col-span-2'}>
+              <Section title="Triagem">
+                <p className="text-sm font-semibold text-ink-950">
+                  {formatScreeningStatus(screening.status)}
+                  {screening.score !== null && (screening.status === 'QUALIFIED' || screening.status === 'NOT_MATCHED') ? ` · ${screening.score}% das regras atendidas` : ''}
+                </p>
+                {screening.summary ? <p className="text-sm text-ink-600">{screening.summary}</p> : null}
+                {screening.answers.length ? (
+                  <dl className="grid gap-2 text-sm">
+                    {screening.answers.map((item) => (
+                      <div key={item.question} className="rounded-lg bg-slate-50 px-3 py-2">
+                        <dt className="text-ink-600">{item.question}</dt>
+                        <dd className="font-semibold text-ink-950">{item.answer || '—'}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-sm text-ink-600">Sem respostas de triagem.</p>
+                )}
+              </Section>
+            </div>
+          ) : null}
 
-        {detail.finalist_summary ? (
-          <Section title="Parecer enviado ao cliente">
-            <p className="whitespace-pre-line text-sm leading-6 text-ink-800">{detail.finalist_summary}</p>
-          </Section>
-        ) : null}
-      </div>
+          {detail.finalist_summary ? (
+            <Section title="Parecer enviado ao cliente">
+              <p className="whitespace-pre-line text-sm leading-6 text-ink-800">{detail.finalist_summary}</p>
+            </Section>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="Histórico">

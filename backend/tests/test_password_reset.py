@@ -196,7 +196,7 @@ class PublicFeaturesTestCase(unittest.TestCase):
     def test_features_follow_the_variables(self) -> None:
         with mock.patch.multiple(settings, RESEND_API_KEY="", STORAGE_ACCESS_KEY_ID=""):
             response = self.client.get("/public/features")
-            self.assertEqual(response.json(), {"password_reset": False, "resume_upload": False})
+            self.assertEqual(response.json(), {"password_reset": False, "resume_upload": False, "screening": False})
             self.assertEqual(response.headers["cache-control"], "public, max-age=60")
         with mock.patch.multiple(
             settings,
@@ -206,7 +206,9 @@ class PublicFeaturesTestCase(unittest.TestCase):
             STORAGE_ACCESS_KEY_ID="k",
             STORAGE_SECRET_ACCESS_KEY="s",
         ):
-            self.assertEqual(self.client.get("/public/features").json(), {"password_reset": True, "resume_upload": True})
+            self.assertEqual(self.client.get("/public/features").json(), {"password_reset": True, "resume_upload": True, "screening": False})
+        with mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", True):
+            self.assertTrue(self.client.get("/public/features").json()["screening"])
 
 
 class EmailServiceTestCase(unittest.TestCase):

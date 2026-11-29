@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import settings
 from app.api.routes import admin, auth, recruiter
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
@@ -24,6 +25,10 @@ class RecruiterRoleTestCase(unittest.TestCase):
     """End to end with real JWTs: every role is checked against what it must NOT reach."""
 
     def setUp(self) -> None:
+        # These tests cover the screening questions, which are off by default (SCREENING_QUESTIONS_ENABLED).
+        screening_on = mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", True)
+        screening_on.start()
+        self.addCleanup(screening_on.stop)
         limiter.reset()
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         Base.metadata.create_all(bind=engine)

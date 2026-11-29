@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
@@ -7,6 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import settings
 from app.api.routes import admin, jobs, panel, recruiter
 from app.core import messages
 from app.core.errors import install_error_handlers
@@ -33,6 +35,10 @@ class PanelTestCase(unittest.TestCase):
     """New panel API: numbers, filters, permissions, typed notes, manual candidates, referral, LGPD erasure, team."""
 
     def setUp(self) -> None:
+        # These tests cover the screening questions, which are off by default (SCREENING_QUESTIONS_ENABLED).
+        screening_on = mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", True)
+        screening_on.start()
+        self.addCleanup(screening_on.stop)
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         Base.metadata.create_all(bind=engine)
         self.SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)

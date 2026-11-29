@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -25,6 +26,10 @@ from app.services.slug_service import generate_unique_job_slug, slugify
 
 class PublicJobsTestCase(unittest.TestCase):
     def setUp(self) -> None:
+        # These tests cover the screening questions, which are off by default (SCREENING_QUESTIONS_ENABLED).
+        screening_on = mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", True)
+        screening_on.start()
+        self.addCleanup(screening_on.stop)
         # Rate-limit counters are process-wide; start every test from zero.
         limiter.reset()
         self.original_appintelli_secret = settings.APPINTELLI_INTEGRATION_SECRET
@@ -483,6 +488,36 @@ class PublicJobsTestCase(unittest.TestCase):
         self.assertEqual(questions[1].options[2]["value"], "night")
         self.assertEqual(questions[1].options[2]["label"], "Noite")
         self.assertEqual(questions[1].rule, {"operator": "IN", "values": ["afternoon", "night"]})
+
+    def test_screening_off_hides_questions_but_keeps_them(self):
+        questions = self._configure_screening_questions()
+        with mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", False):
+            self.assertEqual(self.client.get("/jobs/desenvolvedor-python").json()["screening_questions"], [])
+            application_id, token = self._create_application_for_screening()
+            screening = self.client.get(f"/public/applications/{token}/screening").json()
+            self.assertEqual(screening["questions"], [])
+            self.assertTrue(screening["screening_completed"])
+            # Answers sent anyway (an old open tab) change nothing.
+            answered = self.client.post(
+                f"/public/applications/{token}/screening",
+                json={"answers": [{"question_id": questions[0].id, "value": False}]},
+            )
+            self.assertEqual(answered.status_code, 200)
+            self.assertEqual(answered.json()["screening_status"], "NO_QUESTIONS")
+            context = self.client.get(
+                f"/integrations/appintelli/applications/{self._application_reference(application_id)}/screening",
+                headers=self._integration_headers(),
+            )
+            self.assertEqual(context.json()["questions"], [])
+            self.assertEqual(self.client.get("/admin/jobs/1/screening-questions").status_code, 409)
+            self.assertEqual(self.client.put("/admin/jobs/1/screening-questions", json={"questions": []}).status_code, 409)
+        with self.SessionLocal() as db:
+            application = db.get(Application, application_id)
+            self.assertEqual(application.screening_status, "NO_QUESTIONS")
+            self.assertEqual(application.stage, "new")
+            self.assertEqual(db.query(ScreeningQuestion).filter(ScreeningQuestion.job_id == 1).count(), len(questions))
+        # Turned back on: the questions are there again.
+        self.assertEqual(len(self.client.get("/admin/jobs/1/screening-questions").json()), len(questions))
 
     def test_public_job_exposes_questions_without_rules(self):
         self._configure_screening_questions()

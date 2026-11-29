@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { JobForm } from '../components/admin/JobForm'
 import { MoveStageDialog } from '../components/recruiter/MoveStageDialog'
+import { useFeatures } from '../hooks/useFeatures'
 import { approveJob, getJobScreeningQuestions, hideJob, setApplicationHidden, updateJobScreeningQuestions } from '../services/adminService'
 import { getCurrentUser } from '../services/authService'
 import { formatContractType, formatSalary, formatWorkMode } from '../services/jobFormat'
@@ -52,6 +53,8 @@ export function JobPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [tab, setTab] = useState<Tab>('candidatos')
+  // Screening questions are off (SCREENING_QUESTIONS_ENABLED): no tab, the questions stay in the database.
+  const { screening: screeningOn } = useFeatures()
   const [view, setView] = useState<'quadro' | 'lista'>(readView)
   const [showExits, setShowExits] = useState(false)
   // Admin only: also list the applications they hid, to show them again.
@@ -216,19 +219,21 @@ export function JobPage() {
               ['detalhes', 'Detalhes da vaga'],
               ['triagem', 'Perguntas de triagem'],
             ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              role="tab"
-              type="button"
-              aria-selected={tab === value}
-              onClick={() => setTab(value)}
-              className={`-mb-px border-b-2 pb-2.5 pt-1 text-[15px] font-semibold transition ${panelFocus} ${tab === value ? 'border-gold-600 text-ink-950' : 'border-transparent text-ink-600 hover:text-ink-950'}`}
-            >
-              {label}
-              {value === 'candidatos' ? <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-ink-700">{cards.length}</span> : null}
-            </button>
-          ))}
+          )
+            .filter(([value]) => value !== 'triagem' || screeningOn)
+            .map(([value, label]) => (
+              <button
+                key={value}
+                role="tab"
+                type="button"
+                aria-selected={tab === value}
+                onClick={() => setTab(value)}
+                className={`-mb-px border-b-2 pb-2.5 pt-1 text-[15px] font-semibold transition ${panelFocus} ${tab === value ? 'border-gold-600 text-ink-950' : 'border-transparent text-ink-600 hover:text-ink-950'}`}
+              >
+                {label}
+                {value === 'candidatos' ? <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-ink-700">{cards.length}</span> : null}
+              </button>
+            ))}
         </div>
         {tab === 'candidatos' ? (
           <div className="flex flex-wrap items-center gap-3 pb-2 text-sm text-ink-600">
@@ -375,7 +380,7 @@ export function JobPage() {
       ) : null}
 
       {tab === 'detalhes' ? <JobDetails job={job} /> : null}
-      {tab === 'triagem' ? <ScreeningEditor jobId={job.id} /> : null}
+      {tab === 'triagem' && screeningOn ? <ScreeningEditor jobId={job.id} /> : null}
 
       {moving ? (
         <MoveStageDialog

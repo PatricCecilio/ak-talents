@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -6,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import settings
 from app.api.routes import applications, jobs, public, recruiter
 from app.core.pipeline import AK_TRANSITIONS, CLIENT_RESPONSES, FILLED_JOB_NOTE, STAGE_LABELS, Stage
 from app.core.rate_limit import limiter
@@ -23,6 +25,10 @@ from app.models.user import User
 
 class PipelineTestCase(unittest.TestCase):
     def setUp(self) -> None:
+        # These tests cover the screening questions, which are off by default (SCREENING_QUESTIONS_ENABLED).
+        screening_on = mock.patch.object(settings, "SCREENING_QUESTIONS_ENABLED", True)
+        screening_on.start()
+        self.addCleanup(screening_on.stop)
         limiter.reset()
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
         Base.metadata.create_all(bind=engine)

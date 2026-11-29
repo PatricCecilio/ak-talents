@@ -210,6 +210,8 @@ Se algo falhar: anote o passo e o horário, e veja **Vercel → ak-talent-api �
 
 ## F) Chat de triagem do AppIntelli (opcional, desligado)
 
+> **Perguntas de triagem desligadas (desde a versão de novembro de 2026).** Enquanto `SCREENING_QUESTIONS_ENABLED` (projeto `ak-talent-api`) não existir ou não for `true`: o painel não mostra a aba "Perguntas de triagem" da vaga nem as respostas na candidatura, o formulário da vaga não faz perguntas (a candidatura vai direto para "Nova") e a API trata toda vaga como "sem perguntas". As tabelas e os dados continuam no banco. Para religar: cadastre `SCREENING_QUESTIONS_ENABLED=true` em Production, faça o redeploy da API e confira `GET /public/features` → `"screening": true` (o site guarda essa resposta por até 60 s). O chat abaixo só faz sentido com as perguntas ligadas.
+
 Hoje as perguntas da vaga são respondidas **na própria página**. Com `VITE_APPINTELLI_SCREENING_ENABLED=true`, a etapa de perguntas ganha o link "Prefere responder conversando? Abrir o chat". O chat nunca abre sozinho. Ele recebe só a referência da candidatura (sem nome, e-mail ou telefone) e precisa buscar as perguntas e devolver as respostas na nossa API:
 
 - `GET https://ak-talent-api.vercel.app/integrations/appintelli/applications/{referencia}/screening`
