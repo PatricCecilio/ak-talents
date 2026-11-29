@@ -1,11 +1,13 @@
 """New panel (/painel) for the AK team. Admin and recruiters share most screens; the admin-only parts
 (team management, LGPD erasure, assigning the responsible recruiter) are enforced here, not only in the screen."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
-from app.core.rate_limit import RESUME_LINK_LIMIT, limiter
+from app.core.rate_limit import PANEL_RESUME_LINK_LIMIT, STAFF_RESUME_UPLOAD_LIMIT, limiter
 from app.database.session import get_db
 from app.models.company import Company
 from app.models.user import User, UserRole
@@ -28,8 +30,11 @@ from app.schemas.panel import (
     TeamMemberUpdate,
 )
 from app.services.admin_service import company_to_admin_read, job_to_admin_read
-from app.schemas.candidate import ResumeLink
+from app.schemas.candidate import ResumeFileRead, ResumeLink, ResumeUploadConfirm, ResumeUploadStart, ResumeUploadTicket
 from app.services.panel_people_service import (
+    staff_confirm_resume_upload,
+    staff_remove_resume,
+    staff_start_resume_upload,
     application_resume_link,
     candidate_resume_link,
     candidate_detail,
@@ -141,22 +146,82 @@ def get_candidate(candidate_id: int, db: Session = Depends(get_db), current_user
     return candidate_detail(db, current_user, candidate_id)
 
 
+# Résumé file of a candidate, from the candidate profile (/candidates/{id}) or the application screen
+# (/applications/{id}); the same access rule as each page. view=inline: PDF and photos shown in the page.
+
+
 @router.get("/candidates/{candidate_id}/resume/link", response_model=ResumeLink)
-@limiter.limit(RESUME_LINK_LIMIT)
+@limiter.limit(PANEL_RESUME_LINK_LIMIT)
 def get_candidate_resume_link(
-    request: Request, response: Response, candidate_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+    request: Request,
+    response: Response,
+    candidate_id: int,
+    view: Literal["download", "inline"] = Query(default="download"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(staff),
 ):
     response.headers["Cache-Control"] = "no-store"
-    return candidate_resume_link(db, current_user, candidate_id)
+    return candidate_resume_link(db, current_user, candidate_id, inline=view == "inline")
 
 
 @router.get("/applications/{application_id}/resume/link", response_model=ResumeLink)
-@limiter.limit(RESUME_LINK_LIMIT)
+@limiter.limit(PANEL_RESUME_LINK_LIMIT)
 def get_application_resume_link(
-    request: Request, response: Response, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+    request: Request,
+    response: Response,
+    application_id: int,
+    view: Literal["download", "inline"] = Query(default="download"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(staff),
 ):
     response.headers["Cache-Control"] = "no-store"
-    return application_resume_link(db, current_user, application_id)
+    return application_resume_link(db, current_user, application_id, inline=view == "inline")
+
+
+@router.post("/candidates/{candidate_id}/resume/upload", response_model=ResumeUploadTicket)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def start_candidate_resume_upload(
+    request: Request, candidate_id: int, payload: ResumeUploadStart, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return staff_start_resume_upload(db, current_user, payload, candidate_id=candidate_id)
+
+
+@router.post("/candidates/{candidate_id}/resume/confirm", response_model=ResumeFileRead)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def confirm_candidate_resume_upload(
+    request: Request, candidate_id: int, payload: ResumeUploadConfirm, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return staff_confirm_resume_upload(db, current_user, payload.upload_id, candidate_id=candidate_id)
+
+
+@router.delete("/candidates/{candidate_id}/resume", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def remove_candidate_resume(request: Request, candidate_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    staff_remove_resume(db, current_user, candidate_id=candidate_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/applications/{application_id}/resume/upload", response_model=ResumeUploadTicket)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def start_application_resume_upload(
+    request: Request, application_id: int, payload: ResumeUploadStart, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return staff_start_resume_upload(db, current_user, payload, application_id=application_id)
+
+
+@router.post("/applications/{application_id}/resume/confirm", response_model=ResumeFileRead)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def confirm_application_resume_upload(
+    request: Request, application_id: int, payload: ResumeUploadConfirm, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return staff_confirm_resume_upload(db, current_user, payload.upload_id, application_id=application_id)
+
+
+@router.delete("/applications/{application_id}/resume", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def remove_application_resume(request: Request, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    staff_remove_resume(db, current_user, application_id=application_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/candidates/{candidate_id}", response_model=CandidateDetail)

@@ -20,6 +20,10 @@ PUBLIC_APPLICATION_LIMIT = "10/hour;30/day"
 # Résumé file: per IP here; per candidate (RESUME_UPLOADS_PER_HOUR) in the database.
 RESUME_UPLOAD_LIMIT = "20/hour"
 RESUME_LINK_LIMIT = "60/hour"
+# The AK team attaching résumés in the panel (several people may share the office IP).
+STAFF_RESUME_UPLOAD_LIMIT = "120/hour"
+# The panel shows the file in the page and asks a new link when it expires: one per application opened.
+PANEL_RESUME_LINK_LIMIT = "300/hour"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.
 PUBLIC_SCREENING_LIMIT = "30/minute"
 

@@ -34,6 +34,8 @@ class Candidate(Base):
     resume_file_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
     resume_file_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     resume_file_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Migration 0018: the AK team member who attached the current file (None: the candidate sent it).
+    resume_uploaded_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     # Migration 0015. source: "site" (public form), "conta" (account) or "manual" (registered by AK).
     source: Mapped[str | None] = mapped_column(String(30), nullable=True)
     # Manual registration: who registered and when the candidate's authorization was recorded.
@@ -47,3 +49,4 @@ class Candidate(Base):
 
     user = relationship("User", back_populates="candidate_profile", foreign_keys=[user_id])
     applications = relationship("Application", back_populates="candidate")
+    resume_uploaded_by = relationship("User", foreign_keys=[resume_uploaded_by_user_id])

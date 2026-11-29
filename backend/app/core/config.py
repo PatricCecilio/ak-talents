@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     STORAGE_SECRET_ACCESS_KEY: str = ""
     # Upload requests per candidate per hour (counted in the database, so it holds across serverless instances).
     RESUME_UPLOADS_PER_HOUR: int = 10
+    # Résumés attached by the AK team in the panel: per team member, per hour.
+    STAFF_RESUME_UPLOADS_PER_HOUR: int = 40
     # Screening questions (job tab, questions in the public form, answers in the panel). Off for now: the tables
     # and the data stay, turn it back on with SCREENING_QUESTIONS_ENABLED=true.
     SCREENING_QUESTIONS_ENABLED: bool = False

@@ -230,7 +230,7 @@ def get_application_detail(db: Session, application_id: int, actor: User) -> App
             linkedin_url=candidate.linkedin_url,
             portfolio_url=candidate.portfolio_url,
             resume_url=candidate.resume_url,
-            resume_file=resume_file_read(candidate),
+            resume_file=resume_file_read(candidate, for_staff=True),
             has_account=candidate.user_id is not None,
         ),
         screening=ScreeningView(

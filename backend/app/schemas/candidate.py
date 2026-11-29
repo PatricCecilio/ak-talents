@@ -122,6 +122,10 @@ class ResumeFileRead(BaseModel):
     type: Literal["pdf", "doc", "docx", "jpg", "png"]
     size: int
     uploaded_at: datetime | None = None
+    # Attached by the AK team (in the panel) instead of the candidate.
+    uploaded_by_team: bool = False
+    # Only in the panel: the name of the team member who attached it.
+    uploaded_by_name: str | None = None
 
 
 class ResumeUploadStart(BaseModel):
@@ -149,11 +153,13 @@ class ResumeUploadConfirm(BaseModel):
 
 
 class ResumeLink(BaseModel):
-    """A link that opens (downloads) the file for a few minutes. Ask again when it expires."""
+    """A link that opens the file for a few minutes. Ask again when it expires."""
 
     url: str
     expires_in: int
     file_name: str
+    # True: the link shows the file in the page (PDF, JPG, PNG in the panel); False: it downloads it.
+    inline: bool = False
 
 
 CandidateProfileRead.model_rebuild()

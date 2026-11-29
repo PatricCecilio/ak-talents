@@ -17,7 +17,7 @@ from app.models.job import Job
 from app.models.pipeline import ApplicationNote, ApplicationStageHistory
 from app.models.screening import ScreeningAnswer
 from app.models.user import STAFF_ROLES, User
-from app.schemas.candidate import ResumeLink
+from app.schemas.candidate import ResumeFileRead, ResumeLink, ResumeUploadStart, ResumeUploadTicket
 from app.schemas.panel import (
     CandidateApplicationRow,
     CandidateDetail,
@@ -47,7 +47,14 @@ from app.services.admin_service import candidate_is_active
 from app.services.identity_service import normalize_email, normalize_phone
 from app.services.panel_service import PAGE_SIZE, as_utc, job_counts, month_start_utc, now_utc
 from app.services.pipeline_service import record_initial_stage
-from app.services.resume_service import erase_candidate_files, resume_file_read, signed_link_for
+from app.services.resume_service import (
+    confirm_staff_upload,
+    erase_candidate_files,
+    remove_file,
+    resume_file_read,
+    signed_link_for,
+    start_staff_upload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +175,7 @@ def candidate_detail(db: Session, actor: User, candidate_id: int) -> CandidateDe
         linkedin_url=candidate.linkedin_url,
         portfolio_url=candidate.portfolio_url,
         resume_url=candidate.resume_url,
-        resume_file=resume_file_read(candidate),
+        resume_file=resume_file_read(candidate, for_staff=True),
         has_account=candidate.user_id is not None,
         source=candidate.source,
         source_label=SOURCE_LABELS.get(candidate.source or "", "Não informado"),
@@ -283,26 +290,65 @@ def refer_to_job(db: Session, actor: User, application_id: int, job_id: int) -> 
     return ReferResponse(application_id=application.id, job_id=job.id)
 
 
-# --- résumé file ("Ver currículo") ----------------------------------------------------------------------------------
-# Same rule as the page the button is on: the admin opens every file; a recruiter only of people with an application in
-# one of her jobs. The answer is a 5-minute link signed on the spot (never a stored or public URL).
+# --- résumé file (view, attach, replace, remove) --------------------------------------------------------------------
+# Same rule as the page the action is on: the admin reaches every candidate; a recruiter only people with an application
+# in one of her jobs. Links are signed on the spot for 5 minutes (never a stored or public URL). Every action is logged
+# with who did it; the file also records who attached it.
 
 
-def candidate_resume_link(db: Session, actor: User, candidate_id: int) -> ResumeLink:
+def _reachable_candidate(db: Session, actor: User, candidate_id: int) -> Candidate:
     candidate = _candidate_or_404(db, candidate_id)
     ensure_candidate(candidate, visible_job_ids(db, actor))
-    link = signed_link_for(candidate)
+    return candidate
+
+
+def _application_candidate(db: Session, actor: User, application_id: int) -> Candidate:
+    application = application_for(db, actor, application_id)
+    if application.candidate.anonymized_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=messages.RESUME_FILE_MISSING)
+    return application.candidate
+
+
+def candidate_resume_link(db: Session, actor: User, candidate_id: int, inline: bool = False) -> ResumeLink:
+    candidate = _reachable_candidate(db, actor, candidate_id)
+    link = signed_link_for(candidate, inline=inline)
     logger.info("Currículo aberto no painel: candidato %s, por usuário %s.", candidate.id, actor.id)
     return link
 
 
-def application_resume_link(db: Session, actor: User, application_id: int) -> ResumeLink:
-    application = application_for(db, actor, application_id)
-    if application.candidate.anonymized_at is not None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=messages.RESUME_FILE_MISSING)
-    link = signed_link_for(application.candidate)
-    logger.info("Currículo aberto no painel: candidatura %s, por usuário %s.", application.id, actor.id)
+def application_resume_link(db: Session, actor: User, application_id: int, inline: bool = False) -> ResumeLink:
+    candidate = _application_candidate(db, actor, application_id)
+    link = signed_link_for(candidate, inline=inline)
+    logger.info("Currículo aberto no painel: candidatura %s, por usuário %s.", application_id, actor.id)
     return link
+
+
+def _candidate_for_resume(db: Session, actor: User, candidate_id: int | None, application_id: int | None) -> Candidate:
+    if application_id is not None:
+        return _application_candidate(db, actor, application_id)
+    return _reachable_candidate(db, actor, candidate_id)
+
+
+def staff_start_resume_upload(
+    db: Session, actor: User, payload: ResumeUploadStart, *, candidate_id: int | None = None, application_id: int | None = None
+) -> ResumeUploadTicket:
+    candidate = _candidate_for_resume(db, actor, candidate_id, application_id)
+    return start_staff_upload(db, actor, candidate, payload)
+
+
+def staff_confirm_resume_upload(
+    db: Session, actor: User, upload_id: int, *, candidate_id: int | None = None, application_id: int | None = None
+) -> ResumeFileRead:
+    candidate = _candidate_for_resume(db, actor, candidate_id, application_id)
+    file = confirm_staff_upload(db, actor, candidate, upload_id)
+    logger.info("Currículo anexado no painel: candidato %s, por usuário %s.", candidate.id, actor.id)
+    return file
+
+
+def staff_remove_resume(db: Session, actor: User, *, candidate_id: int | None = None, application_id: int | None = None) -> None:
+    candidate = _candidate_for_resume(db, actor, candidate_id, application_id)
+    remove_file(db, candidate)
+    logger.info("Currículo removido no painel: candidato %s, por usuário %s.", candidate.id, actor.id)
 
 
 # --- LGPD erasure ----------------------------------------------------------------------------------------------------

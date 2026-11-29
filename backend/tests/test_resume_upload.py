@@ -90,8 +90,9 @@ class FakeStorage:
         self.signed_uploads.append((key, content_type, size, expires_in))
         return SignedUpload(url=f"https://bucket.test/{key}?signed=1", headers={"Content-Type": content_type})
 
-    def signed_download(self, key, file_name, content_type, expires_in):
-        return f"https://bucket.test/{key}?download={file_name}&type={content_type}&expires={expires_in}"
+    def signed_download(self, key, file_name, content_type, expires_in, inline=False):
+        mode = "inline" if inline else "download"
+        return f"https://bucket.test/{key}?{mode}={file_name}&type={content_type}&expires={expires_in}"
 
     def read(self, key, max_bytes):
         self._check()
@@ -548,6 +549,121 @@ class PanelResumeTestCase(ResumeTestBase):
         self.assertEqual(self.call("GET", f"/panel/applications/{self.ana_atendente.id}/resume/link", who="admin").status_code, 404)
 
 
+class StaffResumeTestCase(PanelResumeTestCase):
+    """The AK team attaches, replaces and removes the file from the panel; the file records who did it."""
+
+    def staff_upload(self, base: str, file_name: str, data: bytes, who: str = "rita"):
+        ticket = self.call("POST", f"{base}/resume/upload", who=who, json={"file_name": file_name, "size": len(data)})
+        if ticket.status_code != 200:
+            return ticket
+        self.storage.put_from_browser(ticket.json(), data)
+        return self.call("POST", f"{base}/resume/confirm", who=who, json={"upload_id": ticket.json()["upload_id"]})
+
+    def test_responsible_recruiter_replaces_from_both_pages_and_it_records_who(self) -> None:
+        candidate_page = f"/panel/candidates/{self.ana.id}"
+        application_page = f"/panel/applications/{self.ana_atendente.id}"
+        replaced = self.staff_upload(application_page, "Foto CV.jpg", jpeg_with_gps())
+        self.assertEqual(replaced.status_code, 200, replaced.text)
+        self.assertEqual(
+            (replaced.json()["type"], replaced.json()["uploaded_by_team"], replaced.json()["uploaded_by_name"]),
+            ("jpg", True, "Rita Souza"),
+        )
+        candidate = self.candidate(self.ana.id)
+        self.assertEqual(candidate.resume_uploaded_by_user_id, self.users["rita"].id)
+        # Same checks as the candidate's own upload: EXIF removed, previous file and pending copy deleted.
+        stored = self.storage.objects[candidate.resume_file_key][0]
+        with Image.open(io.BytesIO(stored)) as image:
+            self.assertEqual(len(image.getexif()), 0)
+        self.assertNotIn(b"CameraMaker", stored)
+        self.assertEqual(self.stored_resumes(), [candidate.resume_file_key])
+        self.assertFalse([key for key in self.storage.objects if key.startswith("pending/")])
+        # The panel shows who; the candidate only sees that the AK team attached it.
+        detail = self.call("GET", candidate_page, who="admin").json()["resume_file"]
+        self.assertEqual((detail["uploaded_by_team"], detail["uploaded_by_name"]), (True, "Rita Souza"))
+        application = self.call("GET", f"/recruiter/applications/{self.ana_atendente.id}", who="admin").json()
+        self.assertEqual(application["candidate"]["resume_file"]["uploaded_by_name"], "Rita Souza")
+        own = self.call("GET", "/candidates/me", who="ana").json()["resume_file"]
+        self.assertEqual((own["uploaded_by_team"], own["uploaded_by_name"]), (True, None))
+        # The admin replaces from the candidate page; the candidate's own upload clears the "by the team" mark.
+        self.assertEqual(self.staff_upload(candidate_page, "cv.docx", docx_bytes(), who="admin").json()["uploaded_by_name"], "Admin Souza")
+        self.assertEqual(self.candidate(self.ana.id).resume_uploaded_by_user_id, self.users["admin"].id)
+        self.assertFalse(self.upload("meu.pdf", pdf_bytes()).json()["uploaded_by_team"])
+        self.assertIsNone(self.candidate(self.ana.id).resume_uploaded_by_user_id)
+        with self.SessionLocal() as db:
+            started_by = [row.uploaded_by_user_id for row in db.query(ResumeUpload).order_by(ResumeUpload.id)]
+        self.assertEqual(started_by, [None, self.users["rita"].id, self.users["admin"].id, None])
+
+    def test_team_upload_checks_the_file_like_the_candidates(self) -> None:
+        base = f"/panel/candidates/{self.ana.id}"
+        too_big = self.call("POST", f"{base}/resume/upload", who="rita", json={"file_name": "cv.pdf", "size": 5 * MB + 1})
+        self.assertEqual((too_big.status_code, too_big.json()["detail"]), (422, messages.RESUME_TOO_LARGE))
+        wrong = self.call("POST", f"{base}/resume/upload", who="rita", json={"file_name": "cv.exe", "size": 10})
+        self.assertEqual((wrong.status_code, wrong.json()["detail"]), (422, messages.RESUME_INVALID_EXTENSION))
+        fake = self.staff_upload(base, "cv.pdf", b"MZ not a pdf at all")
+        self.assertEqual((fake.status_code, fake.json()["detail"]), (422, messages.RESUME_INVALID_FILE))
+        # The candidate's file is untouched by a rejected upload.
+        self.assertEqual(self.candidate(self.ana.id).resume_file_type, "pdf")
+        self.assertIsNone(self.candidate(self.ana.id).resume_uploaded_by_user_id)
+
+    def test_same_access_rule_as_viewing(self) -> None:
+        for base in (f"/panel/candidates/{self.ana.id}", f"/panel/applications/{self.ana_atendente.id}"):
+            self.assertEqual(self.call("POST", f"{base}/resume/upload", who="lia", json={"file_name": "cv.pdf", "size": 10}).status_code, 404)
+            self.assertEqual(self.call("DELETE", f"{base}/resume", who="lia").status_code, 404)
+            for who in ("ana", "bia"):
+                self.assertEqual(self.call("POST", f"{base}/resume/upload", who=who, json={"file_name": "cv.pdf", "size": 10}).status_code, 403)
+                self.assertEqual(self.call("DELETE", f"{base}/resume", who=who).status_code, 403)
+        self.assertEqual(self.candidate(self.ana.id).resume_file_type, "pdf")
+
+    def test_only_who_started_it_confirms_it(self) -> None:
+        base = f"/panel/candidates/{self.ana.id}"
+        data = pdf_bytes()
+        ticket = self.call("POST", f"{base}/resume/upload", who="rita", json={"file_name": "cv.pdf", "size": len(data)}).json()
+        self.storage.put_from_browser(ticket, data)
+        for who, path in (("admin", f"{base}/resume/confirm"), ("ana", "/candidates/me/resume/confirm")):
+            response = self.call("POST", path, who=who, json={"upload_id": ticket["upload_id"]})
+            self.assertEqual((response.status_code, response.json()["detail"]), (422, messages.RESUME_UPLOAD_EXPIRED), who)
+        self.assertEqual(self.call("POST", f"{base}/resume/confirm", who="rita", json={"upload_id": ticket["upload_id"]}).status_code, 200)
+
+    def test_remove_from_the_panel_keeps_the_link(self) -> None:
+        key = self.candidate(self.ana.id).resume_file_key
+        response = self.call("DELETE", f"/panel/applications/{self.ana_atendente.id}/resume", who="rita")
+        self.assertEqual(response.status_code, 204)
+        candidate = self.candidate(self.ana.id)
+        self.assertIsNone(candidate.resume_file_key)
+        self.assertNotIn(key, self.storage.objects)
+        self.assertEqual(candidate.resume_url, "https://drive.google.com/cv-ana")
+        self.assertEqual(self.call("DELETE", f"/panel/candidates/{self.ana.id}/resume", who="admin").status_code, 404)
+
+    def test_team_hourly_limit_is_per_team_member(self) -> None:
+        base = f"/panel/candidates/{self.ana.id}"
+        with mock.patch.object(settings, "STAFF_RESUME_UPLOADS_PER_HOUR", 2):
+            for _ in range(2):
+                self.assertEqual(self.call("POST", f"{base}/resume/upload", who="rita", json={"file_name": "cv.pdf", "size": 10}).status_code, 200)
+            blocked = self.call("POST", f"{base}/resume/upload", who="rita", json={"file_name": "cv.pdf", "size": 10})
+            self.assertEqual((blocked.status_code, blocked.json()["detail"]), (429, messages.RESUME_STAFF_UPLOAD_LIMIT))
+            self.assertEqual(self.call("POST", f"{base}/resume/upload", who="admin", json={"file_name": "cv.pdf", "size": 10}).status_code, 200)
+        # The team's attempts do not use up the candidate's own limit.
+        with mock.patch.object(settings, "RESUME_UPLOADS_PER_HOUR", 2):
+            self.assertEqual(self.start("cv.pdf", 10).status_code, 200)
+
+    def test_inline_link_only_in_the_panel_and_only_for_pdf_and_photos(self) -> None:
+        for path in (f"/panel/candidates/{self.ana.id}/resume/link", f"/panel/applications/{self.ana_atendente.id}/resume/link"):
+            inline = self.call("GET", f"{path}?view=inline", who="rita").json()
+            self.assertTrue(inline["inline"])
+            self.assertIn("?inline=", inline["url"])
+            self.assertIn("type=application/pdf", inline["url"])
+            download = self.call("GET", path, who="rita").json()
+            self.assertEqual((download["inline"], "?download=" in download["url"]), (False, True))
+            self.assertEqual(self.call("GET", f"{path}?view=outro", who="rita").status_code, 422)
+        # The candidate's own link always downloads.
+        own = self.call("GET", "/candidates/me/resume/link", who="ana").json()
+        self.assertEqual((own["inline"], "?download=" in own["url"]), (False, True))
+        # DOC/DOCX are never shown in the page.
+        self.upload("cv.docx", docx_bytes())
+        docx = self.call("GET", f"/panel/candidates/{self.ana.id}/resume/link?view=inline", who="rita").json()
+        self.assertEqual((docx["inline"], "?download=" in docx["url"]), (False, True))
+
+
 class FileRulesTestCase(unittest.TestCase):
     def test_extensions(self) -> None:
         self.assertEqual(resume_files.kind_for_file_name("CV.JPEG").type, "jpg")
@@ -591,6 +707,12 @@ class S3StorageTestCase(unittest.TestCase):
         disposition = query["response-content-disposition"][0]
         self.assertTrue(disposition.startswith('attachment; filename="Curriculo Ana.pdf"'), disposition)
         self.assertIn("filename*=UTF-8''Curr%C3%ADculo%20Ana.pdf", disposition)
+        self.assertEqual(query["response-content-type"], ["application/pdf"])
+
+    def test_inline_link_shows_the_file_with_its_type(self) -> None:
+        url = self.storage.signed_download("resumes/1/abc.pdf", "Currículo Ana.pdf", "application/pdf", 300, inline=True)
+        query = parse_qs(urlparse(url).query)
+        self.assertTrue(query["response-content-disposition"][0].startswith('inline; filename="Curriculo Ana.pdf"'))
         self.assertEqual(query["response-content-type"], ["application/pdf"])
 
     def test_storage_is_off_without_all_settings(self) -> None:

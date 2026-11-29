@@ -26,7 +26,8 @@ class SignedUpload:
 class ResumeStorage(Protocol):
     def signed_upload(self, key: str, content_type: str, size: int, expires_in: int) -> SignedUpload: ...
 
-    def signed_download(self, key: str, file_name: str, content_type: str, expires_in: int) -> str: ...
+    def signed_download(self, key: str, file_name: str, content_type: str, expires_in: int, inline: bool = False) -> str:
+        """inline=True: the browser shows the file (in a frame or an <img>) instead of downloading it."""
 
     def read(self, key: str, max_bytes: int) -> bytes | None:
         """The object's bytes, or None if it does not exist. Raises StorageError if it is larger than max_bytes."""
@@ -44,14 +45,15 @@ class ObjectTooLarge(StorageError):
     pass
 
 
-def _content_disposition(file_name: str) -> str:
+def _content_disposition(file_name: str, inline: bool = False) -> str:
     # ASCII fallback plus the UTF-8 name (RFC 6266), so "currículo.pdf" keeps its accent.
     import unicodedata
     from urllib.parse import quote
 
     plain = unicodedata.normalize("NFKD", file_name)
     ascii_name = plain.encode("ascii", "ignore").decode("ascii").replace('"', "").replace("\\", "") or "curriculo"
-    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(file_name)}"
+    disposition = "inline" if inline else "attachment"
+    return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(file_name)}"
 
 
 class S3ResumeStorage:
@@ -86,13 +88,13 @@ class S3ResumeStorage:
         )
         return SignedUpload(url=url, headers={"Content-Type": content_type})
 
-    def signed_download(self, key: str, file_name: str, content_type: str, expires_in: int) -> str:
+    def signed_download(self, key: str, file_name: str, content_type: str, expires_in: int, inline: bool = False) -> str:
         return self.client.generate_presigned_url(
             "get_object",
             Params={
                 "Bucket": self.bucket,
                 "Key": key,
-                "ResponseContentDisposition": _content_disposition(file_name),
+                "ResponseContentDisposition": _content_disposition(file_name, inline),
                 "ResponseContentType": content_type,
             },
             ExpiresIn=expires_in,

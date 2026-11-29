@@ -269,7 +269,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0017_resume_files")
+        self.assertEqual(HEAD_REVISION, "0018_resume_uploaded_by")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
         self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
 
@@ -300,9 +300,40 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         )
         self.assertEqual(
             self.columns("resume_uploads"),
-            {"id", "candidate_id", "storage_key", "file_name", "declared_size", "status", "created_at"},
+            {"id", "candidate_id", "storage_key", "file_name", "declared_size", "status", "created_at", "uploaded_by_user_id"},
         )
-        self.assertEqual(self.query("select version_num from alembic_version"), [("0017_resume_files",)])
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
+
+    def test_database_at_0017_gets_who_attached_the_resume(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            # resume_uploads as it was at 0017 (SQLite cannot drop a column with a foreign key: recreate the table).
+            connection.execute("drop table resume_uploads")
+            connection.execute(
+                "create table resume_uploads (id integer primary key, candidate_id integer not null references candidates(id), "
+                "storage_key varchar(255) not null, file_name varchar(255) not null, declared_size integer not null, "
+                "status varchar(20) not null, created_at datetime not null)"
+            )
+            connection.execute(
+                "insert into candidates (id, full_name, resume_file_key, resume_file_type, created_at) "
+                "values (1, 'Ana', 'resumes/1/x.pdf', 'pdf', '2026-11-20 10:00:00')"
+            )
+            connection.execute(
+                "insert into resume_uploads values (1, 1, 'pending/1/x.pdf', 'cv.pdf', 10, 'confirmed', '2026-11-20 10:00:00')"
+            )
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0017_resume_files')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        self.assertIn("uploaded_by_user_id", self.columns("resume_uploads"))
+        self.assertIn("resume_uploaded_by_user_id", self.columns("candidates"))
+        # Existing files and attempts count as sent by the candidate.
+        self.assertEqual(self.query("select resume_file_key, resume_uploaded_by_user_id from candidates"), [("resumes/1/x.pdf", None)])
+        self.assertEqual(self.query("select file_name, uploaded_by_user_id from resume_uploads"), [("cv.pdf", None)])
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
 
 class PipelineMigrationTestCase(TempSqliteDatabaseTestCase):

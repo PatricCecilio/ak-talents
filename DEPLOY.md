@@ -476,6 +476,16 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **No painel:** botão "Ver currículo" na página da candidatura e no perfil do candidato (aparece só quando há arquivo). Cada clique pede à API um link novo de 5 minutos (`GET /panel/applications/{id}/resume/link` ou `/panel/candidates/{id}/resume/link`), com a mesma regra da página: o admin abre todos; a recrutadora, só de quem se candidatou a uma vaga em que ela é a responsável (candidatura oculta pelo admin tira o acesso pelo perfil). Cada abertura fica no log da API (ids do candidato e de quem abriu, sem dados pessoais).
 - A exclusão LGPD (`/painel`, candidato → Excluir dados) apaga **todos** os arquivos do candidato no bucket (`resumes/<id>/` e `pending/<id>/`) e os registros de envio. Se o bucket não responder, a exclusão para com erro e **nada** é excluído; tente de novo.
 
+### J10. Currículo anexado pela equipe e aberto na tela (migração 0018)
+
+**Ordem obrigatória:** rode a `0018_resume_uploaded_by` **antes** do deploy da API que traz este recurso (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0018_resume_uploaded_by`). A API nova lê as colunas novas em toda ficha de candidato: sem a migração, o painel e a área do candidato dão erro. A API antiga continua funcionando com o banco já migrado, então migrar primeiro é seguro.
+
+- **A 0018 só acrescenta** (com volta): `candidates.resume_uploaded_by_user_id` (quem da equipe anexou o arquivo atual; vazio quando foi o próprio candidato) e `resume_uploads.uploaded_by_user_id` (o mesmo para cada envio). As duas apontam para `users` e ficam vazias se o usuário for apagado. Arquivos que já existem contam como enviados pelo candidato.
+- **Quem pode anexar, trocar e remover no painel:** as mesmas pessoas que abrem o currículo (o admin, e a recrutadora responsável por uma vaga em que o candidato se candidatou), pelo perfil do candidato (`/panel/candidates/{id}/resume/...`) ou pela candidatura (`/panel/applications/{id}/resume/...`). Mesmas regras do candidato: tipo real, 5 MB, fotos sem EXIF. O painel mostra "Anexado pela equipe · nome · data"; o candidato vê só "Anexado pela equipe AK Talent". Quando o próprio candidato envia um arquivo novo, a marca da equipe sai.
+- **Limites:** 40 arquivos por hora por pessoa da equipe (`STAFF_RESUME_UPLOADS_PER_HOUR`) e 120 pedidos por hora por IP. Os envios da equipe não gastam o limite do candidato.
+- **Ver na tela:** `GET .../resume/link?view=inline` devolve um link de 5 minutos que **mostra** PDF, JPG e PNG (Content-Disposition `inline`, com o tipo detectado nos bytes do arquivo). DOC/DOCX sempre baixam. O link do próprio candidato continua baixando. Os links do painel têm limite de 300 por hora por IP (cada candidatura aberta pede um).
+- **Log da API:** cada anexo, remoção e abertura registra os ids do candidato e de quem fez (sem dados pessoais).
+
 ---
 
 ## Checklist antes de divulgar

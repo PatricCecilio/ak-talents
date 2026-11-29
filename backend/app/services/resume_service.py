@@ -7,7 +7,11 @@ Flow (Vercel takes at most 4.5 MB per request, so the file never passes through 
 3. confirm_upload: reads what arrived, checks the REAL type by its bytes, removes the metadata of photos and stores
    it under resumes/<candidate>/. The previous file is deleted. A rejected file is deleted at once.
 
-Files are opened only through a link signed on the spot, valid for 5 minutes, that downloads the file. The bucket
+The AK team (admin, or the recruiter of a job the candidate applied to) can do the same from the panel; the file then
+records who attached it (resume_uploaded_by_user_id).
+
+Files are opened only through a link signed on the spot, valid for 5 minutes. It downloads the file, except in the
+panel, where PDF and photos are shown in the page (inline). The bucket
 keys always start with pending/<candidate id>/ or resumes/<candidate id>/, so erasing a candidate deletes both
 prefixes whole (including any file a failed replacement may have left behind).
 """
@@ -45,7 +49,16 @@ UPLOAD_LINK_SECONDS = 5 * 60
 DOWNLOAD_LINK_SECONDS = 5 * 60
 # After this, an upload that was never confirmed cannot be confirmed any more (the bucket rule deletes it later).
 CONFIRM_WINDOW = timedelta(minutes=30)
-FILE_COLUMNS = ("resume_file_key", "resume_file_name", "resume_file_type", "resume_file_size", "resume_file_uploaded_at")
+FILE_COLUMNS = (
+    "resume_file_key",
+    "resume_file_name",
+    "resume_file_type",
+    "resume_file_size",
+    "resume_file_uploaded_at",
+    "resume_uploaded_by_user_id",
+)
+# Shown in the page by the browser itself (PDF viewer, image). DOC/DOCX are always downloaded.
+INLINE_TYPES = ("pdf", "jpg", "png")
 
 
 def _now() -> datetime:
@@ -82,14 +95,19 @@ def _token() -> str:
     return secrets.token_urlsafe(18)
 
 
-def resume_file_read(candidate: Candidate) -> ResumeFileRead | None:
+def resume_file_read(candidate: Candidate, *, for_staff: bool = False) -> ResumeFileRead | None:
+    """for_staff: also the name of the team member who attached it (the candidate only sees "by the AK team")."""
     if not candidate.resume_file_key or candidate.resume_file_type not in KINDS:
         return None
+    by_team = candidate.resume_uploaded_by_user_id is not None
+    uploader = candidate.resume_uploaded_by if for_staff and by_team else None
     return ResumeFileRead(
         name=candidate.resume_file_name or f"curriculo.{KINDS[candidate.resume_file_type].extension}",
         type=candidate.resume_file_type,
         size=candidate.resume_file_size or 0,
         uploaded_at=candidate.resume_file_uploaded_at,
+        uploaded_by_team=by_team,
+        uploaded_by_name=uploader.name if uploader else None,
     )
 
 
@@ -128,17 +146,40 @@ def _checked_kind(payload: ResumeUploadStart):
     return kind
 
 
-def _start_for(db: Session, storage: ResumeStorage, candidate: Candidate, payload: ResumeUploadStart, kind) -> ResumeUploadTicket:
-    recent = (
-        db.query(func.count(ResumeUpload.id))
-        .filter(ResumeUpload.candidate_id == candidate.id, ResumeUpload.created_at >= _now() - timedelta(hours=1))
-        .scalar()
-    )
-    if recent >= settings.RESUME_UPLOADS_PER_HOUR:
-        raise _error(status.HTTP_429_TOO_MANY_REQUESTS, messages.RESUME_UPLOAD_LIMIT)
+def _start_for(
+    db: Session,
+    storage: ResumeStorage,
+    candidate: Candidate,
+    payload: ResumeUploadStart,
+    kind,
+    staff: User | None = None,
+) -> ResumeUploadTicket:
+    """staff: the AK team member attaching it in the panel (None: the candidate). Each has its own per-hour limit."""
+    since = _now() - timedelta(hours=1)
+    if staff is None:
+        recent = (
+            db.query(func.count(ResumeUpload.id))
+            .filter(
+                ResumeUpload.candidate_id == candidate.id,
+                ResumeUpload.uploaded_by_user_id.is_(None),
+                ResumeUpload.created_at >= since,
+            )
+            .scalar()
+        )
+        if recent >= settings.RESUME_UPLOADS_PER_HOUR:
+            raise _error(status.HTTP_429_TOO_MANY_REQUESTS, messages.RESUME_UPLOAD_LIMIT)
+    else:
+        recent = (
+            db.query(func.count(ResumeUpload.id))
+            .filter(ResumeUpload.uploaded_by_user_id == staff.id, ResumeUpload.created_at >= since)
+            .scalar()
+        )
+        if recent >= settings.STAFF_RESUME_UPLOADS_PER_HOUR:
+            raise _error(status.HTTP_429_TOO_MANY_REQUESTS, messages.RESUME_STAFF_UPLOAD_LIMIT)
 
     upload = ResumeUpload(
         candidate_id=candidate.id,
+        uploaded_by_user_id=staff.id if staff else None,
         storage_key=f"pending/{candidate.id}/{_token()}.{kind.extension}",
         file_name=safe_file_name(payload.file_name, kind),
         declared_size=payload.size,
@@ -168,10 +209,19 @@ def confirm_upload(db: Session, user: User, upload_id: int) -> ResumeFileRead:
     return _confirm_for(db, storage, _own_candidate(db, user), upload_id)
 
 
-def _confirm_for(db: Session, storage: ResumeStorage, candidate: Candidate, upload_id: int) -> ResumeFileRead:
+def _confirm_for(
+    db: Session, storage: ResumeStorage, candidate: Candidate, upload_id: int, staff: User | None = None
+) -> ResumeFileRead:
+    # Only who started an upload confirms it (the candidate, or that same team member).
+    started_by = ResumeUpload.uploaded_by_user_id == staff.id if staff else ResumeUpload.uploaded_by_user_id.is_(None)
     upload = (
         db.query(ResumeUpload)
-        .filter(ResumeUpload.id == upload_id, ResumeUpload.candidate_id == candidate.id, ResumeUpload.status == "pending")
+        .filter(
+            ResumeUpload.id == upload_id,
+            ResumeUpload.candidate_id == candidate.id,
+            ResumeUpload.status == "pending",
+            started_by,
+        )
         .first()
     )
     if upload is None or _now() - _as_utc(upload.created_at) > CONFIRM_WINDOW:
@@ -210,17 +260,23 @@ def _confirm_for(db: Session, storage: ResumeStorage, candidate: Candidate, uplo
     candidate.resume_file_type = kind.type
     candidate.resume_file_size = len(data)
     candidate.resume_file_uploaded_at = _now()
+    candidate.resume_uploaded_by_user_id = staff.id if staff else None
     upload.status = "confirmed"
     db.commit()
 
     _delete_quietly(storage, upload.storage_key)
     if previous_key and previous_key != final_key:
         _delete_quietly(storage, previous_key)
-    return resume_file_read(candidate)
+    db.refresh(candidate)
+    return resume_file_read(candidate, for_staff=staff is not None)
 
 
 def remove_own_resume(db: Session, user: User) -> None:
-    candidate = _own_candidate(db, user)
+    remove_file(db, _own_candidate(db, user))
+
+
+def remove_file(db: Session, candidate: Candidate) -> None:
+    """Deletes the current file (the résumé link, if any, stays). Callers check who may do it."""
     if not candidate.resume_file_key:
         raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
     storage = _storage()
@@ -232,20 +288,38 @@ def remove_own_resume(db: Session, user: User) -> None:
     db.commit()
 
 
-def signed_link_for(candidate: Candidate) -> ResumeLink:
-    """A 5-minute download link to the candidate's file. Callers check who may open it before calling this."""
+def signed_link_for(candidate: Candidate, inline: bool = False) -> ResumeLink:
+    """A 5-minute link to the candidate's file. Callers check who may open it before calling this.
+
+    inline (panel): PDF and photos open in the page, with the Content-Type of the type detected from the file's
+    bytes when it was received (never the one the browser declared). DOC/DOCX always download."""
     file = resume_file_read(candidate)
     if file is None:
         raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
     storage = _storage()
+    show_inline = inline and file.type in INLINE_TYPES
     url = storage.signed_download(
-        candidate.resume_file_key, file.name, KINDS[file.type].content_type, DOWNLOAD_LINK_SECONDS
+        candidate.resume_file_key, file.name, KINDS[file.type].content_type, DOWNLOAD_LINK_SECONDS, inline=show_inline
     )
-    return ResumeLink(url=url, expires_in=DOWNLOAD_LINK_SECONDS, file_name=file.name)
+    return ResumeLink(url=url, expires_in=DOWNLOAD_LINK_SECONDS, file_name=file.name, inline=show_inline)
 
 
 def own_resume_link(db: Session, user: User) -> ResumeLink:
     return signed_link_for(_own_candidate(db, user))
+
+
+# --- AK team, in the panel (callers check that the team member may reach this candidate) ---------------------------
+
+
+def start_staff_upload(db: Session, staff: User, candidate: Candidate, payload: ResumeUploadStart) -> ResumeUploadTicket:
+    storage = _storage()
+    kind = _checked_kind(payload)
+    return _start_for(db, storage, candidate, payload, kind, staff=staff)
+
+
+def confirm_staff_upload(db: Session, staff: User, candidate: Candidate, upload_id: int) -> ResumeFileRead:
+    storage = _storage()
+    return _confirm_for(db, storage, candidate, upload_id, staff=staff)
 
 
 # --- public application form (no account) ---------------------------------------------------------------------------
