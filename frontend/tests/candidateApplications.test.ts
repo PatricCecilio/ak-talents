@@ -83,4 +83,6 @@ test('the page clips sideways overflow without breaking sticky bars (clip, not h
   const css = read('src/index.css')
   assert.match(css, /body \{[^}]*overflow-x: hidden;\s*overflow-x: clip;/)
   assert.match(css, /#root \{[^}]*overflow-x: hidden;\s*overflow-x: clip;/)
+  // The build keeps only the last of two declarations, so Safari/iOS before 16 (no clip) get their own rule.
+  assert.match(css, /@supports not \(overflow-x: clip\) \{\s*body,\s*#root \{\s*overflow-x: hidden;\s*\}\s*\}/)
 })
