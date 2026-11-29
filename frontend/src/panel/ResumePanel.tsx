@@ -191,7 +191,7 @@ export function ResumePanel({ file, source, candidateName, canEdit, onChange, cl
 
   if (!file) {
     return (
-      <PanelCard title="Currículo" className={className}>
+      <PanelCard title="Currículo" className={`@container ${className}`}>
         <div className="grid gap-3 px-5 pb-5">
           <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-[#d9d0c1] bg-[#faf8f4] px-4 py-8 text-center">
             <PanelIcon name="file" className="h-8 w-8 text-ink-400" />
@@ -286,7 +286,7 @@ export function ResumePanel({ file, source, candidateName, canEdit, onChange, cl
   }
 
   return (
-    <PanelCard title="Currículo" className={className}>
+    <PanelCard title="Currículo" className={`@container ${className}`}>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="min-w-0 text-xs text-ink-600">
@@ -297,13 +297,13 @@ export function ResumePanel({ file, source, candidateName, canEdit, onChange, cl
             {showsInPage ? (
               <button type="button" className={actionButton} disabled={busyAny} onClick={fullscreen} aria-label="Abrir em tela cheia" title="Abrir em tela cheia">
                 <PanelIcon name="expand" className="h-4 w-4" />
-                <span className="hidden sm:inline">{busy === 'fullscreen' ? 'Abrindo…' : 'Tela cheia'}</span>
+                <span className="hidden @lg:inline">{busy === 'fullscreen' ? 'Abrindo…' : 'Tela cheia'}</span>
               </button>
             ) : null}
             {showsInPage || isPdf ? (
               <button type="button" className={actionButton} disabled={busyAny} onClick={download} aria-label="Baixar" title="Baixar">
                 <PanelIcon name="download" className="h-4 w-4" />
-                <span className="hidden sm:inline">{busy === 'download' ? 'Baixando…' : 'Baixar'}</span>
+                <span className="hidden @lg:inline">{busy === 'download' ? 'Baixando…' : 'Baixar'}</span>
               </button>
             ) : null}
             {canEdit ? (
@@ -314,7 +314,7 @@ export function ResumePanel({ file, source, candidateName, canEdit, onChange, cl
                 </button>
                 <button type="button" className={dangerButton} disabled={busyAny} onClick={() => setConfirming('remove')} aria-label="Remover" title="Remover">
                   <PanelIcon name="trash" className="h-4 w-4" />
-                  <span className="hidden sm:inline">{busy === 'remove' ? 'Removendo…' : 'Remover'}</span>
+                  <span className="hidden @lg:inline">{busy === 'remove' ? 'Removendo…' : 'Remover'}</span>
                 </button>
               </>
             ) : null}

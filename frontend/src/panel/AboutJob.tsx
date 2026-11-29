@@ -16,8 +16,9 @@ export function AboutJob({ job }: { job: PanelJobDetail }) {
     ['Benefícios', job.benefits],
   ]
   return (
-    <div className="grid gap-4 text-sm">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+    // Two columns of facts only when the card is wide enough (the 1440 px column is narrow).
+    <div className="@container grid gap-4 text-sm">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 @[18rem]:grid-cols-2">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">{label}</dt>

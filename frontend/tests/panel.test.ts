@@ -265,3 +265,23 @@ test('candidate profile (panel): the applications table scrolls inside its card 
   assert.match(page, /className="order-2 xl:order-none"/)
   assert.match(page, /<div className="overflow-x-auto[^"]*">\s*<table className="w-full min-w-\[34rem\]/)
 })
+
+test('application screen: three columns from 1440 px, two with a "Sobre a vaga" panel below, tabs and an action bar on phones', () => {
+  const page = read('src/panel/ApplicationPage.tsx')
+  // Wide: candidate and actions | résumé | job; 1024–1439: candidate | résumé, job in a side panel.
+  assert.match(page, /lg:grid-cols-\[20rem_minmax\(0,1fr\)\] wide:grid-cols-\[20rem_minmax\(0,1fr\)_19rem\]/)
+  assert.match(page, /lg:hidden wide:flex/)
+  // "wide" is a named breakpoint (90rem): arbitrary min-[1440px] rules came before lg: in the CSS and lost to it.
+  assert.match(read('src/index.css'), /--breakpoint-wide: 90rem;/)
+  assert.match(page, /aria-label="Sobre a vaga"/)
+  assert.match(page, /className=\{`\$\{panelButton\.outline\} wide:hidden`\} onClick=\{\(\) => setAboutOpen\(true\)\}/)
+  // Each column scrolls on its own only when the window is tall enough (shorter windows scroll the page).
+  assert.match(page, /const column = 'flex-col gap-3 fit:min-h-0 fit:overflow-y-auto/)
+  assert.doesNotMatch(page, /xl:(h-full|h-svh|min-h-0|overflow-hidden|overflow-y-auto)\b/)
+  // Phones: Candidato / Currículo / Vaga tabs, and "Mover etapa" + WhatsApp always at hand.
+  assert.match(page, /\['candidato', 'Candidato'\],\s*\['curriculo', 'Currículo'\],\s*\['vaga', 'Vaga'\]/)
+  assert.match(page, /role="tablist"[^>]*lg:hidden/)
+  assert.match(page, /fixed inset-x-0 bottom-0 [^"]*lg:hidden/)
+  assert.match(page, /\{canMove \? 'Mover etapa' : 'Candidatura encerrada'\}/)
+  assert.match(page, /pb-24 lg:pb-0/)
+})
