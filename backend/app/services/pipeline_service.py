@@ -19,6 +19,7 @@ from app.core.pipeline import (
 from app.models.application import Application
 from app.models.pipeline import ApplicationNote, ApplicationStageHistory
 from app.models.user import STAFF_ROLES, User, UserRole
+from app.services.opinion_service import check_ready_for_client
 
 MAX_NOTE_LENGTH = 2000
 JOB_CLOSED_STATUS = "closed"
@@ -27,7 +28,6 @@ SCREENING_RESULT_LABELS = {
     "NOT_MATCHED": "não atende a algum requisito",
     "REVIEW": "para análise da equipe",
 }
-FINALIST_SUMMARY_REQUIRED = "Escreva o parecer do candidato antes de marcar como enviado ao cliente."
 CLIENT_RESPONSE_NOTE_REQUIRED = "Escreva uma observação sobre a resposta do cliente."
 
 
@@ -90,7 +90,7 @@ def move_application(
     to_stage_value: str,
     actor: User,
     note: str | None = None,
-    finalist_summary: str | None = None,
+    confirm_not_recommended: bool = False,
     close_other_active: bool = False,
     close_job: bool = False,
 ) -> int:
@@ -110,12 +110,8 @@ def move_application(
         )
 
     if to_stage == Stage.finalist:
-        summary = (finalist_summary or "").strip()
-        if not summary:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=FINALIST_SUMMARY_REQUIRED)
-        if len(summary) > MAX_NOTE_LENGTH:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O parecer está muito longo.")
-        application.finalist_summary = summary
+        # The structured opinion (opinion_service) goes to the client with the candidate.
+        check_ready_for_client(application, confirm_not_recommended)
 
     client_answer = None
     if actor.role in STAFF_ROLES and application.stage == Stage.finalist.value and to_stage in CLIENT_RESPONSES:
@@ -137,9 +133,7 @@ def move_application(
         )
 
     _apply(db, application, to_stage, actor, note)
-    # The opinion and the client's answer also become typed notes ("Anotações recentes" of the panel).
-    if to_stage == Stage.finalist:
-        db.add(ApplicationNote(application_id=application.id, author_user_id=actor.id, kind="parecer", body=application.finalist_summary))
+    # The client's answer also becomes a typed note ("Anotações recentes" of the panel).
     if client_answer:
         db.add(ApplicationNote(application_id=application.id, author_user_id=actor.id, kind="retorno_cliente", body=client_answer))
 

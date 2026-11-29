@@ -71,6 +71,15 @@ DEFAULT_NOTE_KIND = "anotacao"
 
 SYSTEM_ROLE = "system"
 
+# The AK opinion after the interview (application_opinions, migration 0019). Required to move to "Enviado ao cliente".
+RECOMMENDATIONS: dict[str, str] = {
+    "recommend": "Recomendo",
+    "recommend_with_reservations": "Recomendo com ressalvas",
+    "not_recommend": "Não recomendo",
+}
+# Stages where a first opinion can be written (from the AK interview on). Once one exists it can be edited at any stage.
+OPINION_STAGES = (Stage.ak_interview, Stage.finalist, Stage.client_approved, Stage.hired)
+
 
 def parse_stage(value: str) -> Stage | None:
     try:

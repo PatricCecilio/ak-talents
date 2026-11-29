@@ -25,8 +25,8 @@ def stage_label(value: str) -> str:
 class StageMoveRequest(BaseModel):
     to_stage: str = Field(max_length=30)
     note: str | None = Field(default=None, max_length=4000)
-    # Required when moving to "finalist" (Enviado ao cliente): the AK opinion that goes in the report to the client.
-    finalist_summary: str | None = Field(default=None, max_length=4000)
+    # Moving to "finalist" (Enviado ao cliente) needs a complete opinion; with "Não recomendo", also this confirmation.
+    confirm_not_recommended: bool = False
     # Only with to_stage="hired": move every other active candidate of the job to "rejected" ("Vaga preenchida").
     close_other_active: bool = False
     # Only with to_stage="hired": close the job (it leaves the site). Keep it open when there are more openings.
@@ -56,6 +56,40 @@ class NoteRead(BaseModel):
     created_at: datetime
     kind: str = "anotacao"
     kind_label: str = "Anotação"
+
+
+class OpinionWrite(BaseModel):
+    strengths: str = Field(max_length=4000)
+    concerns: str | None = Field(default=None, max_length=4000)
+    availability: str | None = Field(default=None, max_length=120)
+    salary_expectation: str | None = Field(default=None, max_length=120)
+    recommendation: str = Field(max_length=30)
+    comment: str | None = Field(default=None, max_length=4000)
+    # Version the form was opened on (None for the first one): refuses to overwrite someone else's newer edit.
+    based_on_version: int | None = None
+
+
+class OpinionRead(BaseModel):
+    version: int
+    strengths: str | None
+    concerns: str | None
+    availability: str | None
+    salary_expectation: str | None
+    recommendation: str | None
+    recommendation_label: str | None
+    comment: str | None
+    author_name: str | None
+    created_at: datetime
+    # Version 1 brought from the old free-text opinion: no recommendation yet.
+    imported: bool
+
+
+class OpinionState(BaseModel):
+    # Current version (None when there is none yet) and the earlier ones, newest first.
+    opinion: OpinionRead | None
+    history: list[OpinionRead]
+    # Whether the team can write or edit it now (from "Entrevista AK" on, or any stage once one exists).
+    can_edit: bool
 
 
 class StageHistoryRead(BaseModel):
@@ -127,6 +161,8 @@ class CandidateContact(BaseModel):
     neighborhood: str | None
     desired_role: str | None
     experience_years: float | None
+    # What the candidate wrote in the profile; suggested in the opinion form.
+    salary_expectation: float | None = None
     skills: str | None
     linkedin_url: str | None
     portfolio_url: str | None
@@ -159,6 +195,7 @@ class ApplicationDetail(BaseModel):
     stage_label: str
     stage_updated_at: datetime
     finalist_summary: str | None
+    opinion: OpinionState
     cover_letter: str | None
     is_hidden: bool
     candidate: CandidateContact

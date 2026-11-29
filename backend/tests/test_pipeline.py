@@ -18,7 +18,7 @@ from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.company import Company
 from app.models.job import Job
-from app.models.pipeline import ApplicationNote, ApplicationStageHistory
+from app.models.pipeline import ApplicationNote, ApplicationOpinion, ApplicationStageHistory
 from app.models.screening import ScreeningQuestion
 from app.models.user import User
 
@@ -83,6 +83,13 @@ class PipelineTestCase(unittest.TestCase):
             db.commit()
             return application.id
 
+    def give_opinion(self, application_id: int, recommendation: str = "recommend") -> None:
+        response = self.opine(application_id, strengths="Boa comunicação.", concerns="Pouca experiência com vendas.", recommendation=recommendation)
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def opine(self, application_id: int, role: str = "recruiter", **fields):
+        return self.client.post(f"/recruiter/applications/{application_id}/opinion", json=fields, headers=self.headers(role))
+
     def move(self, application_id: int, to_stage: str, role: str = "recruiter", **extra):
         return self.client.post(
             f"/recruiter/applications/{application_id}/stage",
@@ -109,8 +116,9 @@ class PipelineTestCase(unittest.TestCase):
         for from_stage, targets in AK_TRANSITIONS.items():
             for to_stage in targets:
                 application_id = self.make_application(from_stage.value)
-                extra = {"finalist_summary": "Boa comunicação."} if to_stage == Stage.finalist else {}
-                response = self.move(application_id, to_stage.value, note="ok", **extra)
+                if to_stage == Stage.finalist:
+                    self.give_opinion(application_id)
+                response = self.move(application_id, to_stage.value, note="ok")
                 self.assertEqual(response.status_code, 200, f"{from_stage.value}->{to_stage.value}: {response.text}")
                 entry = self.history(application_id)[-1]
                 self.assertEqual((entry.from_stage, entry.to_stage), (from_stage.value, to_stage.value))
@@ -132,7 +140,7 @@ class PipelineTestCase(unittest.TestCase):
         ]
         for from_stage, to_stage in cases:
             application_id = self.make_application(from_stage)
-            response = self.move(application_id, to_stage, finalist_summary="x")
+            response = self.move(application_id, to_stage)
             self.assertEqual(response.status_code, 409, f"{from_stage}->{to_stage}")
             self.assertIn("Não é possível mover", response.json()["detail"])
             self.assertEqual(self.stage_of(application_id), from_stage)
@@ -143,18 +151,106 @@ class PipelineTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["detail"], "Etapa inválida.")
 
-    def test_finalist_requires_a_summary_for_the_client(self) -> None:
+    def test_finalist_requires_a_complete_opinion(self) -> None:
         application_id = self.make_application("ak_interview")
-        response = self.move(application_id, "finalist", finalist_summary="   ")
+        response = self.move(application_id, "finalist")
         self.assertEqual(response.status_code, 422)
-        self.assertIn("parecer", response.json()["detail"])
+        self.assertIn("Preencha o parecer", response.json()["detail"])
+        self.assertEqual(self.stage_of(application_id), "ak_interview")
 
-        ok = self.move(application_id, "finalist", finalist_summary="Experiência sólida em atendimento.")
-        self.assertEqual(ok.status_code, 200)
+        self.give_opinion(application_id)
+        ok = self.move(application_id, "finalist")
+        self.assertEqual(ok.status_code, 200, ok.text)
         self.assertEqual(ok.json()["stage_label"], "Enviado ao cliente")
         self.assertEqual({option["value"] for option in ok.json()["allowed_next_stages"]}, {"client_approved", "rejected", "ak_interview", "withdrawn"})
         with self.SessionLocal() as db:
-            self.assertEqual(db.get(Application, application_id).finalist_summary, "Experiência sólida em atendimento.")
+            summary = db.get(Application, application_id).finalist_summary
+        # Plain-text copy for the old company portal.
+        self.assertEqual(summary, "Recomendação: Recomendo\nPontos fortes: Boa comunicação.\nPontos de atenção: Pouca experiência com vendas.")
+
+    def test_not_recommended_goes_to_the_client_only_when_confirmed(self) -> None:
+        application_id = self.make_application("ak_interview")
+        self.give_opinion(application_id, "not_recommend")
+        refused = self.move(application_id, "finalist")
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn("Não recomendo", refused.json()["detail"])
+        self.assertEqual(self.stage_of(application_id), "ak_interview")
+        ok = self.move(application_id, "finalist", confirm_not_recommended=True)
+        self.assertEqual(ok.status_code, 200, ok.text)
+
+    def test_imported_free_text_opinion_must_be_completed_before_sending_again(self) -> None:
+        application_id = self.make_application("ak_interview")
+        with self.SessionLocal() as db:
+            db.add(ApplicationOpinion(application_id=application_id, version=1, comment="Parecer antigo."))
+            db.commit()
+        response = self.move(application_id, "finalist")
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("Preencha o parecer", response.json()["detail"])
+        detail = self.client.get(f"/recruiter/applications/{application_id}", headers=self.headers("recruiter")).json()
+        self.assertTrue(detail["opinion"]["opinion"]["imported"])
+        self.assertEqual(detail["opinion"]["opinion"]["comment"], "Parecer antigo.")
+
+    def test_opinion_fields_are_validated(self) -> None:
+        application_id = self.make_application("ak_interview")
+        cases = [
+            ({"strengths": "Boa.", "recommendation": "talvez"}, "Escolha a recomendação."),
+            ({"strengths": "   ", "recommendation": "recommend"}, "Escreva os pontos fortes."),
+            ({"strengths": "Boa.", "recommendation": "recommend_with_reservations"}, "Escreva os pontos de atenção"),
+            ({"strengths": "Boa.", "concerns": "  ", "recommendation": "not_recommend"}, "Escreva os pontos de atenção"),
+            ({"strengths": "Boa.", "recommendation": "recommend", "availability": "x" * 121}, None),
+        ]
+        for fields, message in cases:
+            response = self.opine(application_id, **fields)
+            self.assertEqual(response.status_code, 422, fields)
+            if message:
+                self.assertIn(message, response.json()["detail"])
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(ApplicationOpinion).count(), 0)
+
+    def test_opinion_only_from_the_ak_interview_on(self) -> None:
+        for stage in ("new", "screening", "rejected"):
+            response = self.opine(self.make_application(stage), strengths="Boa.", recommendation="recommend")
+            self.assertEqual(response.status_code, 409, stage)
+            self.assertIn("Entrevista AK", response.json()["detail"])
+        for stage in ("ak_interview", "finalist", "client_approved", "hired"):
+            response = self.opine(self.make_application(stage), strengths="Boa.", recommendation="recommend")
+            self.assertEqual(response.status_code, 200, stage)
+
+    def test_editing_keeps_every_version_with_author(self) -> None:
+        application_id = self.make_application("ak_interview")
+        first = self.opine(application_id, strengths="Boa comunicação.", recommendation="recommend", availability="Imediata", salary_expectation="R$ 2.500")
+        self.assertEqual(first.status_code, 200, first.text)
+        state = first.json()
+        self.assertEqual(state["opinion"]["version"], 1)
+        self.assertEqual(state["opinion"]["recommendation_label"], "Recomendo")
+        self.assertEqual(state["opinion"]["author_name"], self.users["recruiter"].name)
+        self.assertEqual(state["history"], [])
+
+        # Someone who opened the form before the first save must not overwrite it.
+        stale = self.opine(application_id, strengths="Outra.", recommendation="recommend")
+        self.assertEqual(stale.status_code, 409)
+        self.assertIn("alterado por outra pessoa", stale.json()["detail"])
+
+        second = self.opine(
+            application_id, role="admin", strengths="Boa comunicação.", concerns="Mora longe.", recommendation="recommend_with_reservations", based_on_version=1
+        )
+        self.assertEqual(second.status_code, 200, second.text)
+        state = second.json()
+        self.assertEqual((state["opinion"]["version"], state["opinion"]["recommendation_label"]), (2, "Recomendo com ressalvas"))
+        self.assertEqual(state["opinion"]["author_name"], self.users["admin"].name)
+        self.assertEqual([item["version"] for item in state["history"]], [1])
+        self.assertEqual(state["history"][0]["availability"], "Imediata")
+
+        detail = self.client.get(f"/recruiter/applications/{application_id}", headers=self.headers("recruiter")).json()
+        self.assertEqual(detail["opinion"]["opinion"]["version"], 2)
+        self.assertTrue(detail["opinion"]["can_edit"])
+        self.assertEqual(len(detail["opinion"]["history"]), 1)
+
+        # Still editable after the process ends; opinions do not touch the stage history.
+        self.assertEqual(self.move(application_id, "rejected", note="Fechou com outra pessoa").status_code, 200)
+        third = self.opine(application_id, strengths="Boa.", concerns="Mora longe.", recommendation="not_recommend", based_on_version=2)
+        self.assertEqual(third.status_code, 200, third.text)
+        self.assertEqual([entry.to_stage for entry in self.history(application_id)], ["rejected"])
 
     def test_hired_can_close_other_active_candidates_with_history(self) -> None:
         hired = self.make_application("client_approved", "Ana")

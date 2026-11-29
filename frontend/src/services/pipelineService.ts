@@ -2,6 +2,8 @@ import type {
   ApplicationDetail,
   ApplicationNote,
   JobPipelineResponse,
+  OpinionPayload,
+  OpinionState,
   RecruiterJobsResponse,
   StageMovePayload,
   StageMoveResponse,
@@ -32,5 +34,13 @@ export function addApplicationNote(applicationId: number, body: string, kind = '
   return apiRequest<ApplicationNote>(`/recruiter/applications/${applicationId}/notes`, {
     method: 'POST',
     body: { body, kind },
+  })
+}
+
+/** Writes the opinion or edits it: every save is a new version (the earlier ones stay in the history). */
+export function saveOpinion(applicationId: number, payload: OpinionPayload): Promise<OpinionState> {
+  return apiRequest<OpinionState>(`/recruiter/applications/${applicationId}/opinion`, {
+    method: 'POST',
+    body: payload,
   })
 }

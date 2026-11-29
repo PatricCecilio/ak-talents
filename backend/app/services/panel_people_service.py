@@ -391,6 +391,7 @@ def erase_candidate_data(db: Session, actor: User, candidate_id: int, confirmati
     for application in applications:
         application.cover_letter = None
         application.finalist_summary = None
+        application.opinions.clear()
         application.screening_summary = None
         application.public_screening_token_hash = None
         db.query(ScreeningAnswer).filter(ScreeningAnswer.application_id == application.id).delete(synchronize_session=False)

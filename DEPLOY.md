@@ -492,6 +492,16 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
   - Se um serviço novo precisar abrir em quadro ou mostrar imagem de outro endereço, inclua o endereço aqui (o navegador bloqueia e mostra o aviso no console).
 - **Política de Privacidade:** versão 2026-11-29, com o parágrafo "Currículo anexado pela equipe" na seção 5.
 
+### J11. Parecer estruturado após a entrevista (migração 0019)
+
+**Ordem obrigatória:** rode a `0019_application_opinions` **antes** do deploy da API (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0019_application_opinions`). A API nova lê a tabela nova em toda candidatura aberta no painel; a API antiga ignora a tabela, então migrar primeiro é seguro.
+
+- **A 0019 só acrescenta** (com volta): a tabela `application_opinions`, uma linha por versão do parecer (pontos fortes, pontos de atenção, disponibilidade, pretensão salarial, recomendação, comentário, autor e data). A última versão é a atual.
+- **Pareceres antigos:** o texto livre de `applications.finalist_summary` vira a versão 1, só com o comentário e sem recomendação; autor e data vêm da última mudança para "Enviado ao cliente". O `finalist_summary` continua e passa a guardar o parecer atual em texto (lido pelo portal antigo da empresa).
+- **Regra:** "Enviado ao cliente" só aceita a mudança com parecer completo (recomendação e pontos fortes). Um parecer antigo precisa ser completado antes de reenviar. "Não recomendo" pode ir ao cliente com confirmação. Pontos de atenção são obrigatórios em "Recomendo com ressalvas" e "Não recomendo".
+- **Edição:** a partir de "Entrevista AK" (ou em qualquer etapa, se já existe um parecer). Cada edição cria uma versão; as anteriores ficam em "Versões anteriores". Quem abriu o formulário antes de outra pessoa salvar recebe um aviso, em vez de sobrescrever.
+- **Exclusão de dados (LGPD):** anonimizar o candidato apaga os pareceres.
+
 ---
 
 ## Checklist antes de divulgar

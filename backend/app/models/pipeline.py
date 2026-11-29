@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -43,4 +43,33 @@ class ApplicationNote(Base):
     )
 
     application = relationship("Application", back_populates="notes")
+    author = relationship("User")
+
+
+class ApplicationOpinion(Base):
+    """AK opinion after the interview, one row per version (editing adds a version; the last one is current).
+
+    Shown to the client together with the candidate. Version 1 of older applications came from the free-text
+    "parecer" (applications.finalist_summary, migration 0019): only `comment` is filled and `recommendation` is NULL.
+    """
+
+    __tablename__ = "application_opinions"
+    __table_args__ = (UniqueConstraint("application_id", "version", name="uq_application_opinions_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    strengths: Mapped[str | None] = mapped_column(Text, nullable=True)
+    concerns: Mapped[str | None] = mapped_column(Text, nullable=True)
+    availability: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    salary_expectation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # recommend, recommend_with_reservations or not_recommend (app/core/pipeline.py RECOMMENDATIONS).
+    recommendation: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+    application = relationship("Application", back_populates="opinions")
     author = relationship("User")

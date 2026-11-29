@@ -34,7 +34,7 @@ class Application(Base):
     stage_updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
-    # Short AK opinion the client company reads when the candidate becomes a finalist.
+    # Plain-text copy of the current AK opinion (application_opinions), kept for the old company portal.
     finalist_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Test/irrelevant applications hidden from every list and count by the admin.
     is_hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -47,6 +47,12 @@ class Application(Base):
         back_populates="application",
         cascade="all, delete-orphan",
         order_by="(ApplicationStageHistory.created_at, ApplicationStageHistory.id)",
+    )
+    opinions = relationship(
+        "ApplicationOpinion",
+        back_populates="application",
+        cascade="all, delete-orphan",
+        order_by="ApplicationOpinion.version",
     )
     notes = relationship(
         "ApplicationNote",

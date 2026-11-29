@@ -1,6 +1,6 @@
 import type { FormEvent, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BrandButton } from '../components/brand/BrandButton'
 import { BrandNotice } from '../components/brand/BrandNotice'
 import { brandInput } from '../components/brand/styles'
@@ -13,6 +13,7 @@ import { NOTE_KIND_OPTIONS, formatDateTime, formatDaysAgo, formatScreeningStatus
 import { addApplicationNote, getApplicationDetail } from '../services/pipelineService'
 import type { ApplicationDetail } from '../types/pipeline'
 import { AboutJob } from './AboutJob'
+import { OpinionCard } from './OpinionCard'
 import { getPanelJob } from './panelApi'
 import { PANEL_BASE } from './panelFormat'
 import { CandidateLinks, PanelIcon } from './PanelUi'
@@ -71,6 +72,9 @@ export function ApplicationPage() {
   const [isSavingNote, setIsSavingNote] = useState(false)
   const [tab, setTab] = useState<Tab>('candidato')
   const [aboutOpen, setAboutOpen] = useState(false)
+  // ?parecer=1 (from "Mover para…" on the job board): open the opinion form right away.
+  const [searchParams] = useSearchParams()
+  const [editingOpinion, setEditingOpinion] = useState(searchParams.get('parecer') === '1')
   const { screening: screeningOn, resume_upload: resumeUploadOn } = useFeatures()
 
   useEffect(() => {
@@ -226,6 +230,17 @@ export function ApplicationPage() {
             {!candidate.has_account ? <p className="text-xs text-ink-600">Candidatura feita pelo site, sem conta.</p> : null}
           </Section>
 
+          {detail.opinion.opinion || detail.opinion.can_edit ? (
+            <OpinionCard
+              applicationId={detail.id}
+              state={detail.opinion}
+              profileSalary={candidate.salary_expectation}
+              editing={editingOpinion}
+              onEditingChange={setEditingOpinion}
+              onSaved={(opinion) => setDetail({ ...detail, opinion })}
+            />
+          ) : null}
+
           {/* Screening answers only while SCREENING_QUESTIONS_ENABLED is on (they stay in the database). */}
           {screeningOn ? (
             <div>
@@ -249,12 +264,6 @@ export function ApplicationPage() {
                 )}
               </Section>
             </div>
-          ) : null}
-
-          {detail.finalist_summary ? (
-            <Section title="Parecer enviado ao cliente">
-              <p className="whitespace-pre-line text-sm leading-6 text-ink-800">{detail.finalist_summary}</p>
-            </Section>
           ) : null}
 
           <Section title="Notas internas">
@@ -378,6 +387,12 @@ export function ApplicationPage() {
           options={detail.allowed_next_stages}
           otherActiveCount={detail.other_active_count}
           openings={detail.job_openings}
+          opinion={detail.opinion}
+          onWriteOpinion={() => {
+            setIsMoving(false)
+            setTab('candidato')
+            setEditingOpinion(true)
+          }}
           onClose={() => setIsMoving(false)}
           onMoved={(response) => {
             setFlash(

@@ -11,6 +11,8 @@ from app.schemas.pipeline import (
     JobPipelineResponse,
     NoteCreate,
     NoteRead,
+    OpinionState,
+    OpinionWrite,
     RecruiterJobsResponse,
     StageMoveRequest,
     StageMoveResponse,
@@ -19,6 +21,7 @@ from app.schemas.pipeline import (
 )
 from app.services.admin_service import job_to_admin_read
 from app.services.access import application_for, job_for
+from app.services.opinion_service import save_opinion
 from app.services.pipeline_service import add_note, allowed_next_stages, move_application
 from app.services.recruiter_read_service import get_application_detail, get_job_pipeline, list_recruiter_jobs
 from app.schemas.candidate_pipeline import CompanyVisibilityUpdate
@@ -63,7 +66,7 @@ def move_application_stage(
         payload.to_stage,
         current_user,
         note=payload.note,
-        finalist_summary=payload.finalist_summary,
+        confirm_not_recommended=payload.confirm_not_recommended,
         close_other_active=payload.close_other_active,
         close_job=payload.close_job,
     )
@@ -89,6 +92,17 @@ def create_application_note(
     return NoteRead(
         id=note.id, body=note.body, author_name=current_user.name, created_at=note.created_at, kind=note.kind, kind_label=NOTE_KINDS[note.kind]
     )
+
+
+@router.post("/applications/{application_id}/opinion", response_model=OpinionState)
+def save_application_opinion(
+    application_id: int,
+    payload: OpinionWrite,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(staff),
+):
+    """Write the opinion, or edit it: every save is a new version (the earlier ones stay in the history)."""
+    return save_opinion(db, application_for(db, current_user, application_id), current_user, payload)
 
 
 @router.get("/jobs", response_model=RecruiterJobsResponse)

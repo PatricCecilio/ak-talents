@@ -64,10 +64,16 @@ test('panel routes: job pipeline and application detail', () => {
   assert.match(routes, /path="\/painel\/candidaturas\/:applicationId" element=\{<ApplicationPage \/>\}/)
 })
 
-test('move dialog: finalist needs a summary, hiring can close the others after confirmation', () => {
+test('move dialog: finalist needs the opinion, hiring can close the others after confirmation', () => {
   const dialog = read('src/components/recruiter/MoveStageDialog.tsx')
-  assert.match(dialog, /finalist_summary: isFinalist \? finalistSummary : undefined/)
-  assert.match(dialog, /Parecer do candidato \(obrigatório\)/)
+  assert.match(dialog, /const readyForClient = opinionReady\(opinionState\)/)
+  assert.match(dialog, /disabled=\{isFinalist && !readyForClient\}/)
+  assert.match(dialog, /confirm_not_recommended: isFinalist && notRecommended && confirmNotRecommended \? true : undefined/)
+  assert.match(dialog, /Enviar ao cliente mesmo assim/)
+  // Job board: no opinion on the card, so it is fetched; the link opens the form on the application page.
+  assert.match(dialog, /getApplicationDetail\(applicationId\)/)
+  assert.match(dialog, /candidaturas\/\$\{applicationId\}\?parecer=1/)
+  assert.doesNotMatch(dialog, /finalist_summary/)
   assert.match(dialog, /const isHiring = toStage === 'hired'/)
   assert.match(dialog, /isHiring && otherActiveCount > 0/)
   assert.match(dialog, /Sim, confirmar/)

@@ -92,6 +92,8 @@ export interface ApplicationDetail {
   stage_label: string
   stage_updated_at: string
   finalist_summary: string | null
+  /** AK opinion after the interview (current version and the earlier ones). */
+  opinion: OpinionState
   cover_letter: string | null
   is_hidden: boolean
   candidate: {
@@ -102,6 +104,8 @@ export interface ApplicationDetail {
     neighborhood: string | null
     desired_role: string | null
     experience_years: number | null
+    /** From the candidate's profile; suggested in the opinion form. */
+    salary_expectation?: number | null
     skills: string | null
     linkedin_url: string | null
     portfolio_url: string | null
@@ -128,7 +132,8 @@ export interface ApplicationDetail {
 export interface StageMovePayload {
   to_stage: StageValue
   note?: string
-  finalist_summary?: string
+  /** Needed to send to the client an opinion that says "Não recomendo". */
+  confirm_not_recommended?: boolean
   close_other_active?: boolean
   close_job?: boolean
 }
@@ -141,4 +146,38 @@ export interface StageMoveResponse {
   allowed_next_stages: StageOption[]
   closed_others_count: number
   job_closed?: boolean
+}
+
+export type Recommendation = 'recommend' | 'recommend_with_reservations' | 'not_recommend'
+
+export interface Opinion {
+  version: number
+  strengths: string | null
+  concerns: string | null
+  availability: string | null
+  salary_expectation: string | null
+  recommendation: Recommendation | null
+  recommendation_label: string | null
+  comment: string | null
+  author_name: string | null
+  created_at: string
+  /** Version 1 brought from the old free-text opinion: no recommendation yet. */
+  imported: boolean
+}
+
+export interface OpinionState {
+  opinion: Opinion | null
+  /** Earlier versions, newest first. */
+  history: Opinion[]
+  can_edit: boolean
+}
+
+export interface OpinionPayload {
+  strengths: string
+  concerns?: string
+  availability?: string
+  salary_expectation?: string
+  recommendation: Recommendation
+  comment?: string
+  based_on_version: number | null
 }

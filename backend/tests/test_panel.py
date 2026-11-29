@@ -337,11 +337,13 @@ class PanelTestCase(unittest.TestCase):
 
     # --- typed notes ------------------------------------------------------------------------------------------------
 
-    def test_opinion_and_client_answer_become_typed_notes(self) -> None:
+    def test_client_answer_becomes_a_typed_note(self) -> None:
         with self.SessionLocal() as db:
             db.get(Application, self.app_new_old.id).stage = "ak_interview"
             db.commit()
-        moved = self.call("POST", f"/recruiter/applications/{self.app_new_old.id}/stage", who="rita", json={"to_stage": "finalist", "finalist_summary": "Pontual e experiente."})
+        opinion = {"strengths": "Pontual e experiente.", "recommendation": "recommend"}
+        self.assertEqual(self.call("POST", f"/recruiter/applications/{self.app_new_old.id}/opinion", who="rita", json=opinion).status_code, 200)
+        moved = self.call("POST", f"/recruiter/applications/{self.app_new_old.id}/stage", who="rita", json={"to_stage": "finalist"})
         self.assertEqual(moved.status_code, 200, moved.text)
         answer = self.call("POST", f"/recruiter/applications/{self.app_new_old.id}/stage", who="rita", json={"to_stage": "client_approved", "note": "Começa dia 20."})
         self.assertEqual(answer.status_code, 200, answer.text)
@@ -352,7 +354,8 @@ class PanelTestCase(unittest.TestCase):
         detail = self.call("GET", f"/recruiter/applications/{self.app_new_old.id}", who="rita").json()
         self.assertEqual(
             [(n["kind_label"], n["body"]) for n in detail["notes"]],
-            [("Triagem", "Ligou confirmando."), ("Retorno do cliente", "Resposta do cliente: aprovou. Começa dia 20."), ("Parecer", "Pontual e experiente.")],
+            # The opinion has its own versions (application_opinions), not a note.
+            [("Triagem", "Ligou confirmando."), ("Retorno do cliente", "Resposta do cliente: aprovou. Começa dia 20.")],
         )
         notes = self.call("GET", f"/panel/team/{self.users['rita'].id}").json()["notes"]
         self.assertEqual(notes[0]["candidate_name"], "Diego Alves")

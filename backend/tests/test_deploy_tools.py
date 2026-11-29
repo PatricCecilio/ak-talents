@@ -269,7 +269,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0018_resume_uploaded_by")
+        self.assertEqual(HEAD_REVISION, "0019_application_opinions")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
         self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
 
@@ -333,6 +333,46 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         # Existing files and attempts count as sent by the candidate.
         self.assertEqual(self.query("select resume_file_key, resume_uploaded_by_user_id from candidates"), [("resumes/1/x.pdf", None)])
         self.assertEqual(self.query("select file_name, uploaded_by_user_id from resume_uploads"), [("cv.pdf", None)])
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
+
+
+    def test_database_at_0018_gets_opinions_from_the_free_text_parecer(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            connection.execute("drop table application_opinions")
+            connection.execute("insert into users (id, name, email, hashed_password, role, is_active, created_at) values (7, 'Rita', 'rita@example.com', 'x', 'recruiter', 1, '2026-09-01 10:00:00')")
+            connection.execute("insert into companies (id, user_id, company_name, status, is_active, created_at) values (1, 7, 'Loja', 'approved', 1, '2026-09-01 10:00:00')")
+            connection.execute(
+                "insert into jobs (id, company_id, title, slug, description, status, is_active, show_company_to_candidates, created_at) "
+                "values (1, 1, 'Atendente', 'atendente', 'x', 'approved', 1, 0, '2026-09-01 10:00:00')"
+            )
+            connection.execute("insert into candidates (id, full_name, created_at) values (1, 'Ana', '2026-09-01 10:00:00'), (2, 'Bia', '2026-09-01 10:00:00'), (3, 'Caio', '2026-09-01 10:00:00')")
+            insert = (
+                "insert into applications (id, candidate_id, job_id, status, appintelli_reference, screening_status, stage, stage_updated_at, finalist_summary, is_hidden, created_at) "
+                "values (?, ?, 1, 'submitted', ?, 'pending_screening', ?, '2026-11-10 10:00:00', ?, 0, '2026-11-01 10:00:00')"
+            )
+            connection.execute(insert, (1, 1, "ref-1", "finalist", "Ótima comunicação."))
+            connection.execute(insert, (2, 2, "ref-2", "client_approved", "Experiente."))
+            connection.execute(insert, (3, 3, "ref-3", "screening", "   "))
+            connection.execute(
+                "insert into application_stage_history (application_id, from_stage, to_stage, changed_by_user_id, changed_by_role, created_at) "
+                "values (1, 'ak_interview', 'finalist', 7, 'recruiter', '2026-11-05 09:00:00')"
+            )
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0018_resume_uploaded_by')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        # Each free-text opinion becomes version 1 (comment only); author and date from the move to "Enviado ao cliente".
+        self.assertEqual(
+            [(row[0], row[1], row[2], row[3], row[4], (row[5] or "")[:10]) for row in self.query(
+                "select application_id, version, comment, recommendation, author_user_id, created_at from application_opinions order by application_id"
+            )],
+            [(1, 1, "Ótima comunicação.", None, 7, "2026-11-05"), (2, 1, "Experiente.", None, None, "2026-11-10")],
+        )
+        self.assertEqual(self.query("select finalist_summary from applications where id = 1"), [("Ótima comunicação.",)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
 
