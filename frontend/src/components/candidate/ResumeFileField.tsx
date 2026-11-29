@@ -1,6 +1,6 @@
 import type { ChangeEvent } from 'react'
-import { useRef, useState } from 'react'
-import { Alert, Button } from '../ui'
+import { useEffect, useRef, useState } from 'react'
+import { SAVED_MS } from '../../hooks/useSaveState'
 import { RESUME_ACCEPT, RESUME_FORMATS_TEXT, formatFileSize, resumeFileError, resumeTypeLabel } from '../../services/resumeFile'
 import { getOwnResumeLink, openResumeLink, removeOwnResume, uploadOwnResume } from '../../services/resumeService'
 import type { ResumeFile } from '../../types/user'
@@ -14,18 +14,37 @@ interface ResumeFileFieldProps {
 }
 
 type Busy = 'upload' | 'remove' | 'open' | null
+type Done = 'attached' | 'replaced' | 'removed' | null
+
+const DONE_TEXT: Record<Exclude<Done, null>, string> = {
+  attached: 'Anexado ✓',
+  replaced: 'Trocado ✓',
+  removed: 'Arquivo removido.',
+}
+
+const buttonBase =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-70'
+const secondary = `${buttonBase} border border-slate-300 bg-white text-ink-800 hover:border-gold-500 hover:text-ink-950`
+const danger = `${buttonBase} border border-red-200 bg-white text-red-700 hover:bg-red-50`
+const spinner = <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
 
 // The signed-in candidate's résumé file ("Meu perfil" and the apply panel): attach, open, replace or remove.
-// Saved on its own (it does not wait for "Salvar perfil").
+// Saved on its own (it does not wait for "Salvar perfil"). Each button shows how it went, right next to it.
 export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resume_file' }: ResumeFileFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<Busy>(null)
+  const [done, setDone] = useState<Done>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!done) return
+    const timer = window.setTimeout(() => setDone(null), done === 'removed' ? SAVED_MS * 2 : SAVED_MS)
+    return () => window.clearTimeout(timer)
+  }, [done])
 
   function pickFile() {
     setError('')
-    setNotice('')
+    setDone(null)
     inputRef.current?.click()
   }
 
@@ -38,13 +57,13 @@ export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resum
       setError(problem)
       return
     }
+    const replacing = Boolean(file)
     setBusy('upload')
     setError('')
-    setNotice('')
     try {
       const saved = await uploadOwnResume(chosen)
       onChange(saved)
-      setNotice(file ? 'Currículo trocado. O arquivo anterior foi apagado.' : 'Currículo anexado.')
+      setDone(replacing ? 'replaced' : 'attached')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível enviar o arquivo.')
     } finally {
@@ -68,11 +87,11 @@ export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resum
     if (!window.confirm('Remover o arquivo do currículo? O link do currículo (se houver) continua.')) return
     setBusy('remove')
     setError('')
-    setNotice('')
+    setDone(null)
     try {
       await removeOwnResume()
       onChange(null)
-      setNotice('Arquivo removido.')
+      setDone('removed')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível remover o arquivo.')
     } finally {
@@ -80,18 +99,21 @@ export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resum
     }
   }
 
+  const status = done ? (
+    <span role="status" className="text-sm font-bold text-emerald-700">
+      {DONE_TEXT[done]}
+    </span>
+  ) : null
+
   return (
-    <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+    <div data-resume-field={inputId} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
       <div>
         <p className="text-sm font-bold text-ink-800">Currículo, arquivo (opcional)</p>
-        <p className="mt-1 text-xs text-ink-600">{hint ?? `${RESUME_FORMATS_TEXT}. Só você e a equipe AK Talent conseguem abrir.`}</p>
+        <p className="mt-0.5 text-xs text-ink-600">{hint ?? `${RESUME_FORMATS_TEXT}. Só você e a equipe AK Talent conseguem abrir.`}</p>
       </div>
 
-      {error ? <Alert tone="error">{error}</Alert> : null}
-      {notice ? <Alert tone="success">{notice}</Alert> : null}
-
       {file ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid gap-3">
           <p className="min-w-0 text-sm text-ink-800">
             <span className="block truncate font-bold" title={file.name}>
               {file.name}
@@ -101,23 +123,36 @@ export function ResumeFileField({ file, onChange, hint, inputId = 'profile_resum
               {file.uploaded_by_team ? ' · Anexado pela equipe AK Talent' : ''}
             </span>
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" isLoading={busy === 'open'} disabled={busy !== null} onClick={() => void handleOpen()}>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={secondary} disabled={busy !== null} onClick={() => void handleOpen()}>
+              {busy === 'open' ? spinner : null}
               Abrir
-            </Button>
-            <Button type="button" variant="secondary" isLoading={busy === 'upload'} disabled={busy !== null} onClick={pickFile}>
-              Trocar arquivo
-            </Button>
-            <Button type="button" variant="danger" isLoading={busy === 'remove'} disabled={busy !== null} onClick={() => void handleRemove()}>
-              Remover
-            </Button>
+            </button>
+            <button type="button" className={secondary} disabled={busy !== null} onClick={pickFile}>
+              {busy === 'upload' ? spinner : null}
+              {busy === 'upload' ? 'Enviando…' : done === 'replaced' ? 'Trocado ✓' : 'Trocar arquivo'}
+            </button>
+            <button type="button" className={danger} disabled={busy !== null} onClick={() => void handleRemove()}>
+              {busy === 'remove' ? spinner : null}
+              {busy === 'remove' ? 'Removendo…' : 'Remover'}
+            </button>
+            {done === 'attached' ? status : null}
           </div>
         </div>
       ) : (
-        <Button type="button" variant="secondary" className="w-fit" isLoading={busy === 'upload'} disabled={busy !== null} onClick={pickFile}>
-          {busy === 'upload' ? 'Enviando...' : 'Anexar currículo'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={secondary} disabled={busy !== null} onClick={pickFile}>
+            {busy === 'upload' ? spinner : null}
+            {busy === 'upload' ? 'Enviando…' : 'Anexar currículo'}
+          </button>
+          {done === 'removed' ? status : null}
+        </div>
       )}
+      {error ? (
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      ) : null}
 
       <input id={inputId} ref={inputRef} type="file" accept={RESUME_ACCEPT} className="sr-only" tabIndex={-1} aria-label="Escolher arquivo do currículo" onChange={(event) => void handleFile(event)} />
     </div>

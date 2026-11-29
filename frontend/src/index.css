@@ -48,7 +48,10 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* clip (not hidden): cuts what spills sideways without making body a scroll box, which broke position: sticky
+     (the save bar of "Meu perfil", side menus). hidden stays as the fallback for old browsers. */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 a {
@@ -87,4 +90,5 @@ html[data-appintelli='off'] iframe[title='AppIntelli Connect'] {
 #root {
   min-height: 100svh;
   overflow-x: hidden;
+  overflow-x: clip;
 }

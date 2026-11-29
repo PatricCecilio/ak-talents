@@ -11,6 +11,7 @@ interface FormFieldProps {
   required?: boolean
   /** Shown under the field, in Portuguese. */
   error?: string
+  dense?: boolean
   onChange: (value: string) => void
 }
 
@@ -24,6 +25,7 @@ export function FormField({
   inputMode,
   required = true,
   error,
+  dense,
   onChange,
 }: FormFieldProps) {
   return (
@@ -39,6 +41,7 @@ export function FormField({
       onChange={(event) => onChange(event.target.value)}
       required={required}
       error={error}
+      dense={dense}
     />
   )
 }
