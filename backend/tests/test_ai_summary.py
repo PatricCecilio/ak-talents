@@ -22,7 +22,7 @@ from app.models.job import Job
 from app.models.pipeline import ApplicationAISummary
 from app.models.user import User
 from app.services import ai_summary_service
-from app.services.resume_text import extract_resume_text, redact
+from app.services.resume_text import extract_resume_text, find_contacts, redact
 
 RESUME = """Carla Mendes
 Atendente de Loja
@@ -97,6 +97,15 @@ class ResumeTextTestCase(unittest.TestCase):
             self.assertNotIn(gone, text, gone)
         for kept in ("[NOME]", "Atendente de Loja", "2016 - 2025", "2021-2025", "2018-2021", "Padaria Bom Grão", "SENAC (2019)", "Ensino médio completo (2016)"):
             self.assertIn(kept, text, kept)
+
+    def test_contact_detector_finds_kinds_and_ignores_years_and_money(self) -> None:
+        self.assertEqual(find_contacts(RESUME), ["telefone", "e-mail", "CPF", "endereço"])
+        clean = "Atendente (2016-2018) e 2019 - 2021. Supermercado Avenida (2018-2021). SENAC (2019). Pretensão R$ 2.300."
+        self.assertEqual(find_contacts(clean), [])
+        # The candidate's own phone and e-mail, however they were typed.
+        self.assertEqual(find_contacts("Fone 19.98888.7777", ("19988887777",)), ["telefone"])
+        self.assertEqual(find_contacts("Fale: CARLA@EXEMPLO.COM.BR", ("carla@exemplo.com.br",)), ["e-mail"])
+        self.assertEqual(find_contacts("Endereço: Centro"), ["endereço"])
 
     def test_only_text_documents_are_read(self) -> None:
         docx = extract_resume_text(make_docx(RESUME), "docx")

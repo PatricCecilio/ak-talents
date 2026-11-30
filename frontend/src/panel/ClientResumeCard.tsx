@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSaveState } from '../hooks/useSaveState'
-import { hideResumeFromClient, showOriginalToClient, uploadRedactedResume } from '../services/clientLinkService'
+import { checkClientResume, hideResumeFromClient, showOriginalToClient, uploadRedactedResume, type ClientResumeCheck } from '../services/clientLinkService'
 import { formatDateTime } from '../services/pipelineFormat'
 import { RESUME_ACCEPT } from '../services/resumeFile'
 import type { ClientResumeState } from '../types/pipeline'
@@ -19,6 +19,32 @@ export function ClientResumeCard({ applicationId, state, onChange }: ClientResum
   const action = useSaveState()
   const fileInput = useRef<HTMLInputElement>(null)
   const current = state.current
+  // Automatic check of the candidate's file (same detector that cleans the résumé for the AI).
+  const [check, setCheck] = useState<ClientResumeCheck | null>(null)
+  const [checkKey, setCheckKey] = useState('')
+  const fileKey = `${applicationId}:${state.original_available}:${current?.valid ?? ''}`
+  const checking = state.original_available && checkKey !== fileKey
+
+  useEffect(() => {
+    if (!state.original_available) return
+    let active = true
+    checkClientResume(applicationId)
+      .then((result) => {
+        if (!active) return
+        setCheck(result)
+        setCheckKey(fileKey)
+      })
+      .catch(() => {
+        if (!active) return
+        setCheck({ status: 'unverifiable', found: [], message: 'Não conseguimos verificar este arquivo automaticamente; confira com atenção.' })
+        setCheckKey(fileKey)
+      })
+    return () => {
+      active = false
+    }
+  }, [applicationId, state.original_available, fileKey])
+
+  const blocked = check?.status === 'contacts'
 
   const run = (task: () => Promise<ClientResumeState>, fallback: string) =>
     action.run(async () => {
@@ -50,14 +76,40 @@ export function ClientResumeCard({ applicationId, state, onChange }: ClientResum
 
       {state.original_available ? (
         <div className="grid gap-2">
-          <label className="flex gap-3 text-sm leading-6 text-ink-800">
-            <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} className="mt-1 h-4 w-4" />
+          {checking ? (
+            <p className="text-sm text-ink-600">Verificando o arquivo enviado…</p>
+          ) : check?.message ? (
+            <p
+              data-check={check.status}
+              className={`rounded-lg border px-3 py-2 text-sm leading-6 ${
+                check.status === 'contacts'
+                  ? 'border-red-200 bg-red-50 font-semibold text-red-800'
+                  : check.status === 'unverifiable'
+                    ? 'border-gold-100 bg-gold-50 text-gold-800'
+                    : 'border-slate-200 bg-slate-50 text-ink-700'
+              }`}
+              role={check.status === 'contacts' ? 'alert' : undefined}
+            >
+              {check.message}
+            </p>
+          ) : null}
+          {current?.mode === 'original' && current.valid && blocked ? (
+            <p className="text-sm font-semibold text-red-800">Este arquivo já está liberado para o cliente. Clique em “Não mostrar currículo” ou anexe uma versão sem contatos.</p>
+          ) : null}
+          <label className={`flex gap-3 text-sm leading-6 ${blocked || checking ? 'text-ink-400' : 'text-ink-800'}`}>
+            <input
+              type="checkbox"
+              checked={checked && !blocked}
+              disabled={blocked || checking}
+              onChange={(event) => setChecked(event.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
             <span>Conferi o arquivo enviado: não tem telefone, e-mail nem endereço.</span>
           </label>
           <button
             type="button"
             className={`${panelButton.outline} sm:w-fit`}
-            disabled={!checked || action.state === 'saving'}
+            disabled={!checked || blocked || checking || action.state === 'saving'}
             onClick={() => void run(() => showOriginalToClient(applicationId), 'Não foi possível salvar.')}
           >
             Mostrar este currículo ao cliente

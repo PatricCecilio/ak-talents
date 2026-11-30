@@ -291,6 +291,39 @@ class ClientLinkTestCase(unittest.TestCase):
         self.staff("POST", f"/recruiter/applications/{diego}/client-resume/original")
         self.assertIn(client_key, self.storage.deleted)
 
+    def test_automatic_check_blocks_the_original_when_it_has_contacts(self) -> None:
+        from tests.test_ai_summary import RESUME, make_docx
+
+        carla, diego = self.apps["carla"], self.apps["diego"]
+        with self.SessionLocal() as db:
+            for application_id, key, kind in ((carla, "resumes/carla/cv.docx", "docx"), (diego, "resumes/diego/cv.jpg", "jpg")):
+                candidate = db.get(Application, application_id).candidate
+                candidate.resume_file_key, candidate.resume_file_type = key, kind
+            db.commit()
+        self.storage.files["resumes/carla/cv.docx"] = make_docx(RESUME)
+
+        check = self.staff("GET", f"/recruiter/applications/{carla}/client-resume/check").json()
+        self.assertEqual((check["status"], check["found"]), ("contacts", ["telefone", "e-mail", "CPF", "endereço"]))
+        self.assertEqual(check["message"], "Encontramos possíveis contatos neste arquivo: telefone, e-mail, CPF, endereço. Anexe uma versão sem contatos.")
+        refused = self.staff("POST", f"/recruiter/applications/{carla}/client-resume/original")
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("Anexe uma versão sem contatos", refused.json()["detail"])
+        with self.SessionLocal() as db:
+            self.assertIsNone(db.get(Application, carla).client_resume_mode)
+
+        # The same file without the contact lines passes the check (a person still confirms).
+        clean = chr(10).join(line for line in RESUME.splitlines() if not any(word in line for word in ("98888", "Rua", "CPF", "3333")))
+        self.storage.files["resumes/carla/cv.docx"] = make_docx(clean)
+        check = self.staff("GET", f"/recruiter/applications/{carla}/client-resume/check").json()
+        self.assertEqual(check["status"], "clean")
+        self.assertEqual(self.staff("POST", f"/recruiter/applications/{carla}/client-resume/original").status_code, 200)
+
+        # A photo cannot be read: a person checks it with care (allowed, with a warning).
+        photo = self.staff("GET", f"/recruiter/applications/{diego}/client-resume/check").json()
+        self.assertEqual(photo, {"status": "unverifiable", "found": [], "message": "Não conseguimos verificar este arquivo automaticamente; confira com atenção."})
+        self.assertEqual(self.staff("POST", f"/recruiter/applications/{diego}/client-resume/original").status_code, 200)
+        self.assertEqual(self.staff("GET", f"/recruiter/applications/{diego}/client-resume/check", who="caio").status_code, 404)
+
     # --- decisions ---------------------------------------------------------------------------------------------------
 
     def test_approval_moves_records_and_notifies_and_is_final_on_the_link(self) -> None:

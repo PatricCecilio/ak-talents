@@ -112,6 +112,17 @@ class ClientResumeRead(BaseModel):
     valid: bool
 
 
+class ClientResumeCheck(BaseModel):
+    """Automatic check of the candidate's own file before it can be shown to the client as it is."""
+
+    # clean (no contact found), contacts (found: cannot be shown as it is), unverifiable (photo, scan, .doc, damaged
+    # or unreachable file: a person checks it) or none (no file).
+    status: Literal["clean", "contacts", "unverifiable", "none"]
+    # Kinds found: telefone, e-mail, CPF, endereço (never the values).
+    found: list[str]
+    message: str | None
+
+
 class ClientResumeState(BaseModel):
     current: ClientResumeRead | None
     # Whether the candidate has a file that can be checked and shown as it is.

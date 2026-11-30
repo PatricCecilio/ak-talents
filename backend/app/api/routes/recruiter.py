@@ -8,7 +8,7 @@ from app.models.user import User, UserRole
 from app.schemas.admin import AdminJobRead, JobResponsibleUpdate, StaffMemberRead
 from app.core.rate_limit import AI_SUMMARY_LIMIT, STAFF_RESUME_UPLOAD_LIMIT, limiter
 from app.schemas.candidate import ResumeUploadConfirm, ResumeUploadStart, ResumeUploadTicket
-from app.schemas.client_link import ClientLinkCreate, ClientLinkCreated, ClientLinkState, ClientResumeState
+from app.schemas.client_link import ClientLinkCreate, ClientLinkCreated, ClientLinkState, ClientResumeCheck, ClientResumeState
 from app.services import client_link_service, resume_service
 from app.schemas.pipeline import (
     AISummaryApprove,
@@ -152,6 +152,13 @@ def create_client_link(job_id: int, payload: ClientLinkCreate, db: Session = Dep
 @router.delete("/jobs/{job_id}/client-link", response_model=ClientLinkState)
 def revoke_client_link(job_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
     return client_link_service.revoke_link(db, job_for(db, current_user, job_id), current_user)
+
+
+@router.get("/applications/{application_id}/client-resume/check", response_model=ClientResumeCheck)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def check_resume_for_client(request: Request, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    """Contact data found in the candidate's own file (PDF/DOCX with text); photos and scans need a person's check."""
+    return resume_service.check_original_for_client(application_for(db, current_user, application_id))
 
 
 @router.post("/applications/{application_id}/client-resume/original", response_model=ClientResumeState)

@@ -42,3 +42,15 @@ export function readNotification(id: number): Promise<NotificationsResponse> {
 export function readAllNotifications(): Promise<NotificationsResponse> {
   return apiRequest<NotificationsResponse>('/panel/notifications/read-all', { method: 'POST' })
 }
+
+export interface ClientResumeCheck {
+  /** clean, contacts (cannot be shown as it is), unverifiable (photo/scan: a person checks) or none (no file). */
+  status: 'clean' | 'contacts' | 'unverifiable' | 'none'
+  found: string[]
+  message: string | null
+}
+
+/** Automatic check of the candidate's own file (PDF/DOCX with text) before showing it to the client. */
+export function checkClientResume(applicationId: number): Promise<ClientResumeCheck> {
+  return apiRequest<ClientResumeCheck>(`/recruiter/applications/${applicationId}/client-resume/check`)
+}

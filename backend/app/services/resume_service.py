@@ -31,7 +31,7 @@ from app.models.candidate import Candidate
 from app.models.resume_upload import ResumeUpload
 from app.models.user import User, UserRole
 from app.schemas.candidate import ResumeFileRead, ResumeLink, ResumeUploadStart, ResumeUploadTicket
-from app.schemas.client_link import ClientResumeRead, ClientResumeState
+from app.schemas.client_link import ClientResumeCheck, ClientResumeRead, ClientResumeState
 from app.services import resume_storage
 from app.services.resume_files import (
     IMAGE_TYPES,
@@ -44,6 +44,7 @@ from app.services.resume_files import (
     strip_image_metadata,
 )
 from app.services.resume_storage import ObjectTooLarge, ResumeStorage, StorageError
+from app.services.resume_text import extract_resume_text, find_contacts
 
 logger = logging.getLogger(__name__)
 
@@ -441,11 +442,44 @@ def _clear_client_resume(application: Application, storage: ResumeStorage | None
     application.client_resume_set_at = None
 
 
+CONTACTS_FOUND = "Encontramos possíveis contatos neste arquivo: {found}. Anexe uma versão sem contatos."
+CANNOT_VERIFY = "Não conseguimos verificar este arquivo automaticamente; confira com atenção."
+NOTHING_FOUND = "Verificação automática: não encontramos telefone, e-mail, CPF nem endereço. Confira mesmo assim."
+
+
+def check_original_for_client(application: Application) -> ClientResumeCheck:
+    """Looks for contact data in the candidate's own file (PDF or DOCX with text), with the same patterns that clean
+    the résumé for the AI. Photos, scans, .doc files and files that cannot be read are left to a person."""
+    candidate = application.candidate
+    if not candidate.resume_file_key:
+        return ClientResumeCheck(status="none", found=[], message=None)
+    if candidate.resume_file_type not in ("pdf", "docx"):
+        return ClientResumeCheck(status="unverifiable", found=[], message=CANNOT_VERIFY)
+    storage = resume_storage.get_resume_storage()
+    try:
+        data = storage.read(candidate.resume_file_key, MAX_RESUME_BYTES) if storage else None
+    except Exception:  # noqa: BLE001 - an unreachable file is checked by a person
+        logger.warning("Could not download the résumé to check it (application %s)", application.id)
+        data = None
+    text = extract_resume_text(data, candidate.resume_file_type)
+    if text.status != "text":
+        return ClientResumeCheck(status="unverifiable", found=[], message=CANNOT_VERIFY)
+    known = (candidate.phone, candidate.email, candidate.user.email if candidate.user else None)
+    found = find_contacts(text.text, known)
+    if found:
+        return ClientResumeCheck(status="contacts", found=found, message=CONTACTS_FOUND.format(found=", ".join(found)))
+    return ClientResumeCheck(status="clean", found=[], message=NOTHING_FOUND)
+
+
 def use_original_for_client(db: Session, staff: User, application: Application) -> ClientResumeState:
-    """The team checked the candidate's file has no phone, e-mail or address: the client may see it as it is."""
+    """The team checked the candidate's file has no phone, e-mail or address: the client may see it as it is.
+    Refused when the automatic check finds contact data (the team attaches a version without contacts instead)."""
     candidate = application.candidate
     if not candidate.resume_file_key:
         raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
+    check = check_original_for_client(application)
+    if check.status == "contacts":
+        raise _error(status.HTTP_409_CONFLICT, check.message or CONTACTS_FOUND)
     _clear_client_resume(application, resume_storage.get_resume_storage())
     application.client_resume_mode = "original"
     application.client_resume_key = candidate.resume_file_key

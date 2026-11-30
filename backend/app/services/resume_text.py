@@ -136,3 +136,34 @@ def redact(text: str, full_name: str | None = None, extra: tuple[str | None, ...
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()[:MAX_TEXT_CHARS]
+
+
+# --- checking a file before the client sees it ------------------------------------------------------------------------
+
+ADDRESS_WORD = re.compile(r"\b(endere[cç]o|bairro|cep)\b\s*:?", re.IGNORECASE)
+
+
+def find_contacts(text: str, known: tuple[str | None, ...] = ()) -> list[str]:
+    """Kinds of contact data in a résumé text (same patterns used to clean it for the AI), in a fixed order:
+    telefone, e-mail, CPF, endereço. `known`: the candidate's own phone and e-mail, also looked for as written."""
+    found: set[str] = set()
+    digits_only = re.sub(r"\D", "", text)
+    lowered = text.lower()
+    if EMAIL.search(text):
+        found.add("e-mail")
+    if any(not YEAR_RANGE.match(match.group(0).strip()) for match in PHONE.finditer(text)):
+        found.add("telefone")
+    if CPF.search(text):
+        found.add("CPF")
+    if CEP.search(text) or ADDRESS_WORD.search(text) or any(ADDRESS_LINE.search(line.strip()) for line in text.splitlines()):
+        found.add("endereço")
+    for value in known:
+        value = (value or "").strip()
+        if not value:
+            continue
+        if "@" in value and value.lower() in lowered:
+            found.add("e-mail")
+        phone_digits = re.sub(r"\D", "", value)
+        if "@" not in value and len(phone_digits) >= 8 and phone_digits[-8:] in digits_only:
+            found.add("telefone")
+    return [kind for kind in ("telefone", "e-mail", "CPF", "endereço") if kind in found]

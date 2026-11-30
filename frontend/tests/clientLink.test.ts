@@ -63,7 +63,12 @@ test('panel: "Link para o cliente" on the job, résumé for the client on the ap
   }
   const resume = read('src/panel/ClientResumeCard.tsx')
   assert.match(resume, /Conferi o arquivo enviado: não tem telefone, e-mail nem endereço\./)
-  assert.match(resume, /disabled=\{!checked \|\| action\.state === 'saving'\}/)
+  // The automatic check (same detector as the AI summary) blocks "Conferi" when it finds contacts.
+  assert.match(resume, /checkClientResume\(applicationId\)/)
+  assert.match(resume, /const blocked = check\?\.status === 'contacts'/)
+  assert.match(resume, /disabled=\{blocked \|\| checking\}/)
+  assert.match(resume, /disabled=\{!checked \|\| blocked \|\| checking \|\| action\.state === 'saving'\}/)
+  assert.match(read('src/services/clientLinkService.ts'), /client-resume\/check/)
   assert.match(resume, /Anexar versão sem contatos/)
   assert.match(read('src/panel/PanelLayout.tsx'), /<NotificationsBell \/>/)
   assert.match(read('src/panel/ApplicationPage.tsx'), /client_link: 'Cliente, pelo link de apresentação'/)
