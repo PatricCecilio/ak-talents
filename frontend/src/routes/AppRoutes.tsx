@@ -37,6 +37,8 @@ const CandidateProfilePage = panelPage('CandidateProfilePage')
 const TeamPage = panelPage('TeamPage')
 const TeamMemberPage = panelPage('TeamMemberPage')
 const PanelNotFoundPage = panelPage('PanelNotFoundPage')
+// Presentation link for the client company (no login, no site header, noindex): its own small chunk.
+const PresentationPage = lazy(() => import('../pages/PresentationPage').then((module) => ({ default: module.PresentationPage })))
 
 // The old team areas (/admin, /recrutador/...) now open the same page in /painel.
 function LegacyPanelRedirect() {
@@ -80,6 +82,14 @@ export function AppRoutes() {
           <Route path="/painel/recrutadoras/:userId" element={<TeamMemberPage />} />
           <Route path="/painel/*" element={<PanelNotFoundPage />} />
         </Route>
+        <Route
+          path="/apresentacao/:token"
+          element={
+            <Suspense fallback={null}>
+              <PresentationPage />
+            </Suspense>
+          }
+        />
         <Route path="/admin/*" element={<LegacyPanelRedirect />} />
         <Route path="/recrutador/*" element={<LegacyPanelRedirect />} />
 

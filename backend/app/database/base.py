@@ -1,6 +1,7 @@
 from app.database.session import Base
 from app.models.application import Application
 from app.models.candidate import Candidate
+from app.models.client_link import ClientLinkEvent, ClientShareLink, PanelNotification
 from app.models.company import Company
 from app.models.data_deletion import DataDeletionLog
 from app.models.job import Job
@@ -11,4 +12,4 @@ from app.models.resume_upload import ResumeUpload
 from app.models.screening import ScreeningAnswer, ScreeningQuestion
 from app.models.user import User
 
-__all__ = ["Application", "ApplicationAISummary", "ApplicationNote", "ApplicationOpinion", "ApplicationStageHistory", "Base", "Candidate", "Company", "DataDeletionLog", "Job", "LoginCode", "PasswordResetToken", "ResumeUpload", "ScreeningAnswer", "ScreeningQuestion", "User"]
+__all__ = ["Application", "ApplicationAISummary", "ApplicationNote", "ApplicationOpinion", "ApplicationStageHistory", "Base", "Candidate", "ClientLinkEvent", "ClientShareLink", "Company", "DataDeletionLog", "Job", "PanelNotification", "LoginCode", "PasswordResetToken", "ResumeUpload", "ScreeningAnswer", "ScreeningQuestion", "User"]

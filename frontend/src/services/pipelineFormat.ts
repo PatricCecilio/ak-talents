@@ -7,17 +7,18 @@ export const AK_STAGE_LABELS: Record<StageValue, string> = {
   screening: 'Em triagem',
   ak_interview: 'Entrevista AK',
   finalist: 'Enviado ao cliente',
-  client_approved: 'Aprovado pelo cliente',
+  client_approved: 'Cliente aprovou',
+  client_rejected: 'Cliente recusou',
   hired: 'Contratado',
   rejected: 'Reprovado',
   withdrawn: 'Desistiu',
 }
 
-// The client no longer uses the system: AK records the client's answer when leaving "Enviado ao cliente".
-// Mirrors CLIENT_RESPONSES in backend/app/core/pipeline.py (the API requires the observation).
+// The client answers on the presentation link, or AK records the answer when leaving "Enviado ao cliente".
+// Mirrors CLIENT_RESPONSES in backend/app/core/pipeline.py (recorded by AK, the API requires the observation).
 const CLIENT_RESPONSE_LABELS: Partial<Record<StageValue, string>> = {
   client_approved: 'Cliente aprovou',
-  rejected: 'Cliente recusou',
+  client_rejected: 'Cliente recusou',
 }
 
 export function isClientResponse(currentStage: StageValue | undefined, toStage: StageValue | ''): boolean {
@@ -41,7 +42,7 @@ export const NOTE_KIND_OPTIONS = [
 export type NoteKind = (typeof NOTE_KIND_OPTIONS)[number]['value']
 
 export const PIPELINE_COLUMNS: StageValue[] = ['new', 'screening', 'ak_interview', 'finalist', 'client_approved', 'hired']
-export const CLOSED_STAGES: StageValue[] = ['rejected', 'withdrawn']
+export const CLOSED_STAGES: StageValue[] = ['client_rejected', 'rejected', 'withdrawn']
 
 const STAGE_TONES: Record<StageValue, string> = {
   new: 'bg-slate-100 text-ink-700',
@@ -49,6 +50,7 @@ const STAGE_TONES: Record<StageValue, string> = {
   ak_interview: 'bg-indigo-50 text-indigo-800',
   finalist: 'bg-gold-50 text-gold-800',
   client_approved: 'bg-emerald-50 text-emerald-800',
+  client_rejected: 'bg-red-50 text-red-700',
   hired: 'bg-emerald-600 text-white',
   rejected: 'bg-red-50 text-red-700',
   withdrawn: 'bg-slate-100 text-ink-600',

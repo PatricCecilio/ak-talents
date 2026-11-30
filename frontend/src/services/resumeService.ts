@@ -13,7 +13,7 @@ async function sendToBucket(ticket: ResumeUploadTicket, file: File): Promise<voi
   if (!response.ok) throw new ApiError(response.status, UPLOAD_NETWORK_ERROR)
 }
 
-async function upload(basePath: string, file: File, auth: boolean): Promise<ResumeFile> {
+async function upload<T = ResumeFile>(basePath: string, file: File, auth: boolean): Promise<T> {
   const problem = resumeFileError(file)
   if (problem) throw new ApiError(422, problem)
   const ticket = await apiRequest<ResumeUploadTicket>(`${basePath}/upload`, {
@@ -22,7 +22,7 @@ async function upload(basePath: string, file: File, auth: boolean): Promise<Resu
     auth,
   })
   await sendToBucket(ticket, file)
-  return apiRequest<ResumeFile>(`${basePath}/confirm`, { method: 'POST', body: { upload_id: ticket.upload_id }, auth })
+  return apiRequest<T>(`${basePath}/confirm`, { method: 'POST', body: { upload_id: ticket.upload_id }, auth })
 }
 
 /** "Meu perfil": attach or replace the signed-in candidate's file (the previous one is deleted). */
@@ -75,4 +75,9 @@ export function openResumeInNewTab(link: ResumeLink): void {
   const opened = window.open(link.url, '_blank')
   if (opened) opened.opener = null
   else window.location.assign(link.url)
+}
+
+/** Version without contacts for the client link (its own file: the candidate's file is not touched). */
+export function uploadClientResume<T>(applicationId: number, file: File): Promise<T> {
+  return upload<T>(`/recruiter/applications/${applicationId}/client-resume`, file, true)
 }

@@ -12,6 +12,7 @@ from app.core.pipeline import (
     FILLED_JOB_NOTE,
     NOTE_KINDS,
     STAGE_LABELS,
+    CLIENT_LINK_ROLE,
     SYSTEM_ROLE,
     Stage,
     parse_stage,
@@ -62,14 +63,15 @@ def record_initial_stage(db: Session, application: Application, note: str | None
     )
 
 
-def _apply(db: Session, application: Application, to_stage: Stage, actor: User | None, note: str | None) -> None:
+def _apply(db: Session, application: Application, to_stage: Stage, actor: User | None, note: str | None, role: str | None = None) -> None:
+    """role: who changed it when there is no user (SYSTEM_ROLE by default; CLIENT_LINK_ROLE for the presentation link)."""
     db.add(
         ApplicationStageHistory(
             application_id=application.id,
             from_stage=application.stage,
             to_stage=to_stage.value,
             changed_by_user_id=actor.id if actor else None,
-            changed_by_role=actor.role if actor else SYSTEM_ROLE,
+            changed_by_role=actor.role if actor else (role or SYSTEM_ROLE),
             note=(note or "").strip() or None,
         )
     )
@@ -183,3 +185,9 @@ def get_application_or_404(db: Session, application_id: int) -> Application:
     if not application:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidatura não encontrada.")
     return application
+
+
+def record_client_decision(db: Session, application: Application, to_stage: Stage, note: str) -> None:
+    """The client decided on the presentation link (no user): history and a "Retorno do cliente" note; no commit."""
+    _apply(db, application, to_stage, None, note, role=CLIENT_LINK_ROLE)
+    db.add(ApplicationNote(application_id=application.id, author_user_id=None, kind="retorno_cliente", body=note))

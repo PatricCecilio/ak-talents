@@ -393,6 +393,8 @@ def erase_candidate_data(db: Session, actor: User, candidate_id: int, confirmati
         application.finalist_summary = None
         application.opinions.clear()
         application.ai_summaries.clear()
+        for field in ("client_resume_mode", "client_resume_key", "client_resume_name", "client_resume_type", "client_resume_size"):
+            setattr(application, field, None)
         application.screening_summary = None
         application.public_screening_token_hash = None
         db.query(ScreeningAnswer).filter(ScreeningAnswer.application_id == application.id).delete(synchronize_session=False)

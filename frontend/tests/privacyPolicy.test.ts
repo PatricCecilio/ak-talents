@@ -51,8 +51,12 @@ test('privacy page is routed and covers the required topics, with the real compa
     'Quem entra com o Google',
     'Continuar com o Google',
     // The client no longer uses the system: AK sends the report (data, CV and opinion).
-    'envia à empresa contratante um relatório',
-    'seu currículo e o parecer',
+    // Finalists go to the client by a restricted link: name, approved summary, opinion, checked résumé; no contacts.
+    'por um link de acesso restrito, sem login',
+    'o resumo profissional aprovado pela nossa equipe',
+    '<strong>Seu telefone, e-mail e endereço não aparecem no link.</strong>',
+    'registra os acessos e as',
+    'tomada por pessoas da empresa, e a AK Talent combina com você os próximos passos',
     'WhatsApp (Meta)',
     'Esses dados são cadastrados pela equipe AK Talent',
     // Visit statistics from Vercel: no cookies, no visitor identification.

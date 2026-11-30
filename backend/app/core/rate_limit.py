@@ -26,6 +26,8 @@ STAFF_RESUME_UPLOAD_LIMIT = "120/hour"
 PANEL_RESUME_LINK_LIMIT = "300/hour"
 # "Gerar resumo com IA": per IP here; per person and per application in the database.
 AI_SUMMARY_LIMIT = "60/hour"
+# Presentation link for the client (no login): per IP here; failed attempts are also counted in the database.
+CLIENT_LINK_LIMIT = "60/minute;600/hour"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.
 PUBLIC_SCREENING_LIMIT = "30/minute"
 

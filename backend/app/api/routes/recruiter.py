@@ -6,7 +6,10 @@ from app.core.pipeline import NOTE_KINDS
 from app.database.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.admin import AdminJobRead, JobResponsibleUpdate, StaffMemberRead
-from app.core.rate_limit import AI_SUMMARY_LIMIT, limiter
+from app.core.rate_limit import AI_SUMMARY_LIMIT, STAFF_RESUME_UPLOAD_LIMIT, limiter
+from app.schemas.candidate import ResumeUploadConfirm, ResumeUploadStart, ResumeUploadTicket
+from app.schemas.client_link import ClientLinkCreate, ClientLinkCreated, ClientLinkState, ClientResumeState
+from app.services import client_link_service, resume_service
 from app.schemas.pipeline import (
     AISummaryApprove,
     AISummaryEdit,
@@ -132,6 +135,51 @@ def approve_application_ai_summary(
 ):
     """Records who approved it: only an approved summary can go to the client."""
     return approve_summary(db, application_for(db, current_user, application_id), current_user, payload.based_on_version)
+
+
+@router.get("/jobs/{job_id}/client-link", response_model=ClientLinkState)
+def get_client_link(job_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    """The job's presentation link (no token: it is shown only when created), finalists' readiness and the access log."""
+    return client_link_service.link_state(db, job_for(db, current_user, job_id))
+
+
+@router.post("/jobs/{job_id}/client-link", response_model=ClientLinkCreated)
+def create_client_link(job_id: int, payload: ClientLinkCreate, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    """A new link (the previous one stops working). The full address comes only in this answer."""
+    return client_link_service.create_link(db, job_for(db, current_user, job_id), current_user, payload.days)
+
+
+@router.delete("/jobs/{job_id}/client-link", response_model=ClientLinkState)
+def revoke_client_link(job_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    return client_link_service.revoke_link(db, job_for(db, current_user, job_id), current_user)
+
+
+@router.post("/applications/{application_id}/client-resume/original", response_model=ClientResumeState)
+def show_original_resume_to_client(application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    """Someone checked the candidate's file has no phone, e-mail or address: the client may see it as it is."""
+    return resume_service.use_original_for_client(db, current_user, application_for(db, current_user, application_id))
+
+
+@router.delete("/applications/{application_id}/client-resume", response_model=ClientResumeState)
+def hide_resume_from_client(application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    return resume_service.stop_showing_to_client(db, application_for(db, current_user, application_id))
+
+
+@router.post("/applications/{application_id}/client-resume/upload", response_model=ResumeUploadTicket)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def start_client_resume_upload(
+    request: Request, application_id: int, payload: ResumeUploadStart, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """A version without contacts, only for the client (the candidate's own file is not touched)."""
+    return resume_service.start_client_upload(db, current_user, application_for(db, current_user, application_id), payload)
+
+
+@router.post("/applications/{application_id}/client-resume/confirm", response_model=ClientResumeState)
+@limiter.limit(STAFF_RESUME_UPLOAD_LIMIT)
+def confirm_client_resume_upload(
+    request: Request, application_id: int, payload: ResumeUploadConfirm, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return resume_service.confirm_client_upload(db, current_user, application_for(db, current_user, application_id), payload.upload_id)
 
 
 @router.get("/jobs", response_model=RecruiterJobsResponse)

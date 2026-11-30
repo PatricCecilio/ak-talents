@@ -9,6 +9,7 @@ import { getOverview } from './panelApi'
 import { PANEL_BASE, ROLE_LABELS, initials, panelMenu, type PanelMenuItem } from './panelFormat'
 import { PanelIcon } from './PanelUi'
 import { panelFocus } from './panelStyles'
+import { NotificationsBell } from './NotificationsBell'
 import { PanelSearch } from './PanelSearch'
 
 function MenuLink({ item, count, onNavigate }: { item: PanelMenuItem; count: number; onNavigate: () => void }) {
@@ -131,7 +132,10 @@ export function PanelLayout() {
           <div className="min-w-0 flex-1 basis-56 xl:max-w-xl">
             <PanelSearch />
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {actions}
+            <NotificationsBell />
+          </div>
         </header>
         <main className="relative flex min-w-0 flex-col gap-3 px-4 py-4 sm:px-6 fit:min-h-0 fit:flex-1 fit:overflow-y-auto">
           <LoginNotice />

@@ -24,6 +24,8 @@ EXPECTED = {
     "finalist": ("Na etapa final", 4, "in_progress"),
     "client_approved": ("Na etapa final", 4, "in_progress"),
     "hired": ("Parabéns, você foi selecionado(a)!", 4, "hired"),
+    # The client said no: for the candidate, like any other ending (never who decided or why).
+    "client_rejected": ("Processo encerrado", None, "closed"),
     "rejected": ("Processo encerrado", None, "closed"),
     "withdrawn": ("Processo encerrado", None, "closed"),
 }

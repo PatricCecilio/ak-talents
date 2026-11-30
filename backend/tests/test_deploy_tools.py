@@ -269,7 +269,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0020_ai_summaries")
+        self.assertEqual(HEAD_REVISION, "0021_client_links")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
         self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
 
@@ -300,7 +300,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         )
         self.assertEqual(
             self.columns("resume_uploads"),
-            {"id", "candidate_id", "storage_key", "file_name", "declared_size", "status", "created_at", "uploaded_by_user_id"},
+            {"id", "candidate_id", "storage_key", "file_name", "declared_size", "status", "created_at", "uploaded_by_user_id", "application_id"},
         )
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
@@ -396,6 +396,47 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
             },
         )
         self.assertEqual(self.query("select count(*) from application_ai_summaries"), [(0,)])
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
+
+
+    def test_database_at_0020_gets_client_links_notices_and_client_resume_columns(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        client_columns = ("client_resume_mode", "client_resume_key", "client_resume_name", "client_resume_type", "client_resume_size", "client_resume_set_at")
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            for table in ("client_link_events", "client_share_links", "panel_notifications"):
+                connection.execute(f"drop table {table}")
+            for column in client_columns:
+                connection.execute(f"alter table applications drop column {column}")
+            # Columns with a foreign key cannot be dropped in SQLite: recreate resume_uploads and applications as at 0020.
+            connection.execute("drop table resume_uploads")
+            connection.execute(
+                "create table resume_uploads (id integer primary key, candidate_id integer not null references candidates(id), "
+                "uploaded_by_user_id integer references users(id), storage_key varchar(255) not null, file_name varchar(255) not null, "
+                "declared_size integer not null, status varchar(20) not null, created_at datetime not null)"
+            )
+            columns = [row[1] for row in connection.execute("pragma table_info(applications)") if row[1] != "client_resume_set_by_user_id"]
+            connection.execute("alter table applications rename to applications_old")
+            connection.execute(
+                "create table applications (id integer primary key, candidate_id integer not null, job_id integer not null, cover_letter text, "
+                "status varchar(50) not null, privacy_accepted_at datetime, privacy_policy_version varchar(20), appintelli_reference varchar(64) not null, "
+                "public_screening_token_hash varchar(64), screening_status varchar(50) not null, screening_score integer, screening_summary text, "
+                "screening_completed_at datetime, created_at datetime not null, stage varchar(30) not null, stage_updated_at datetime not null, "
+                "finalist_summary text, is_hidden boolean not null)"
+            )
+            connection.execute(f"insert into applications ({', '.join(columns)}) select {', '.join(columns)} from applications_old")
+            connection.execute("drop table applications_old")
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0020_ai_summaries')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        tables = {row[0] for row in self.query("select name from sqlite_master where type='table'")}
+        self.assertTrue({"client_share_links", "client_link_events", "panel_notifications"} <= tables)
+        self.assertTrue(set(client_columns) | {"client_resume_set_by_user_id"} <= self.columns("applications"))
+        self.assertIn("application_id", self.columns("resume_uploads"))
+        self.assertIn("token_hash", self.columns("client_share_links"))
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
 

@@ -164,7 +164,9 @@ def _activity(db: Session, job_ids: list[int] | None, limit: int = 8) -> list[Ac
             .filter(
                 Application.is_hidden.is_(False),
                 or_(
-                    ApplicationStageHistory.to_stage.in_([Stage.finalist.value, Stage.hired.value]),
+                    ApplicationStageHistory.to_stage.in_(
+                        [Stage.finalist.value, Stage.hired.value, Stage.client_approved.value, Stage.client_rejected.value]
+                    ),
                     ApplicationStageHistory.note.like("Resposta do cliente:%"),
                 ),
             ),
@@ -180,7 +182,7 @@ def _activity(db: Session, job_ids: list[int] | None, limit: int = 8) -> list[Ac
             kind, title = "sent_to_client", "Enviado ao cliente"
         elif entry.to_stage == Stage.hired.value:
             kind, title = "hired", "Contratado"
-        elif (entry.note or "").startswith("Resposta do cliente: aprovou"):
+        elif entry.to_stage == Stage.client_approved.value or (entry.note or "").startswith("Resposta do cliente: aprovou"):
             kind, title = "client_approved", "Cliente aprovou"
         else:
             kind, title = "client_rejected", "Cliente recusou"

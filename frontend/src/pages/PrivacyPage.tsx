@@ -101,7 +101,7 @@ export function PrivacyPage() {
             items={[
               'Conduzir processos seletivos: analisar candidaturas, organizar a triagem e entrar em contato sobre as vagas.',
               'Criar e manter as contas de candidatos na plataforma.',
-              'Apresentar candidatos às empresas clientes nas vagas em que eles se candidataram, em um relatório enviado pela AK Talent.',
+              'Apresentar candidatos às empresas clientes nas vagas em que eles se candidataram, por um link de acesso restrito enviado pela AK Talent.',
               'Manter a plataforma segura e prevenir fraudes e abusos.',
               'Cumprir obrigações legais e responder a autoridades quando a lei exigir.',
             ]}
@@ -133,9 +133,15 @@ export function PrivacyPage() {
           <List
             items={[
               <>
-                <strong>Empresas clientes:</strong> quando você avança no processo de uma vaga em que se candidatou, a AK Talent
-                envia à empresa contratante um relatório com seus dados profissionais e de contato, seu currículo e o parecer
-                da nossa equipe sobre você. O relatório é enviado pelo WhatsApp ou por e-mail. A empresa não acessa a
+                <strong>Empresas clientes:</strong> quando você chega à etapa final de uma vaga em que se candidatou, a AK
+                Talent apresenta você à empresa contratante por um link de acesso restrito, sem login, enviado à empresa pelo
+                WhatsApp ou por e-mail. O link mostra só o seu nome, o resumo profissional aprovado pela nossa equipe, o
+                parecer da nossa equipe e, quando escolhermos, o seu currículo (o arquivo que você enviou, depois de
+                conferirmos que ele não traz telefone, e-mail nem endereço, ou uma versão sem esses dados).{' '}
+                <strong>Seu telefone, e-mail e endereço não aparecem no link.</strong> O link vale por tempo limitado (em
+                geral, 15 dias), pode ser desativado a qualquer momento, não aparece em buscadores e registra os acessos e as
+                decisões. Pelo link, a empresa registra se aprova ou não a sua candidatura, com o motivo; essa decisão é
+                tomada por pessoas da empresa, e a AK Talent combina com você os próximos passos. A empresa não acessa a
                 plataforma e só pode usar esses dados para aquele processo seletivo.
               </>,
               <>
@@ -171,8 +177,8 @@ export function PrivacyPage() {
                 confirma quem você é. Não enviamos ao Google seus dados de candidatura.
               </>,
               <>
-                <strong>WhatsApp (Meta):</strong> usamos o WhatsApp para falar com candidatos e para enviar os relatórios às
-                empresas clientes. As mensagens passam pelos servidores do WhatsApp.
+                <strong>WhatsApp (Meta):</strong> usamos o WhatsApp para falar com candidatos e para enviar às empresas
+                clientes o link de apresentação dos finalistas. As mensagens passam pelos servidores do WhatsApp.
               </>,
               <>
                 <strong>Autoridades públicas:</strong> somente quando a lei ou uma ordem judicial exigir.
@@ -204,8 +210,8 @@ export function PrivacyPage() {
           <p>
             <strong>Quem acessa:</strong> você (na sua conta, em "Meu perfil"), a administração da AK Talent e a recrutadora
             da AK Talent responsável por uma vaga em que você se candidatou. A Cloudflare só guarda o arquivo e não o usa para
-            outros fins. Quando você avança em um processo, o currículo pode ir para a empresa contratante no relatório
-            enviado pela AK Talent (seção 4).
+            outros fins. Quando você chega à etapa final de um processo, a empresa contratante pode ver o currículo no
+            link de apresentação, só depois de conferirmos que ele não traz telefone, e-mail nem endereço (seção 4).
           </p>
           <p>
             <strong>Currículo anexado pela equipe:</strong> a administração da AK Talent ou a recrutadora responsável por

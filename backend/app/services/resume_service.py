@@ -26,10 +26,12 @@ from sqlalchemy.orm import Session
 
 from app.core import messages
 from app.core.config import settings
+from app.models.application import Application
 from app.models.candidate import Candidate
 from app.models.resume_upload import ResumeUpload
 from app.models.user import User, UserRole
 from app.schemas.candidate import ResumeFileRead, ResumeLink, ResumeUploadStart, ResumeUploadTicket
+from app.schemas.client_link import ClientResumeRead, ClientResumeState
 from app.services import resume_storage
 from app.services.resume_files import (
     IMAGE_TYPES,
@@ -153,6 +155,7 @@ def _start_for(
     payload: ResumeUploadStart,
     kind,
     staff: User | None = None,
+    application_id: int | None = None,
 ) -> ResumeUploadTicket:
     """staff: the AK team member attaching it in the panel (None: the candidate). Each has its own per-hour limit."""
     since = _now() - timedelta(hours=1)
@@ -180,6 +183,7 @@ def _start_for(
     upload = ResumeUpload(
         candidate_id=candidate.id,
         uploaded_by_user_id=staff.id if staff else None,
+        application_id=application_id,
         storage_key=f"pending/{candidate.id}/{_token()}.{kind.extension}",
         file_name=safe_file_name(payload.file_name, kind),
         declared_size=payload.size,
@@ -220,10 +224,38 @@ def _confirm_for(
             ResumeUpload.id == upload_id,
             ResumeUpload.candidate_id == candidate.id,
             ResumeUpload.status == "pending",
+            ResumeUpload.application_id.is_(None),
             started_by,
         )
         .first()
     )
+    data, kind = _received(db, storage, upload)
+
+    final_key = f"resumes/{candidate.id}/{_token()}.{kind.extension}"
+    try:
+        storage.write(final_key, data, kind.content_type)
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+
+    previous_key = candidate.resume_file_key
+    candidate.resume_file_key = final_key
+    candidate.resume_file_name = safe_file_name(upload.file_name, kind)
+    candidate.resume_file_type = kind.type
+    candidate.resume_file_size = len(data)
+    candidate.resume_file_uploaded_at = _now()
+    candidate.resume_uploaded_by_user_id = staff.id if staff else None
+    upload.status = "confirmed"
+    db.commit()
+
+    _delete_quietly(storage, upload.storage_key)
+    if previous_key and previous_key != final_key:
+        _delete_quietly(storage, previous_key)
+    db.refresh(candidate)
+    return resume_file_read(candidate, for_staff=staff is not None)
+
+
+def _received(db: Session, storage: ResumeStorage, upload: ResumeUpload | None):
+    """The uploaded bytes and their real type, or an error (the attempt is marked rejected when the file is bad)."""
     if upload is None or _now() - _as_utc(upload.created_at) > CONFIRM_WINDOW:
         raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, messages.RESUME_UPLOAD_EXPIRED)
 
@@ -247,28 +279,7 @@ def _confirm_for(
             data = strip_image_metadata(data, kind)
         except InvalidResumeFile:
             raise _reject(db, storage, upload, messages.RESUME_INVALID_FILE) from None
-
-    final_key = f"resumes/{candidate.id}/{_token()}.{kind.extension}"
-    try:
-        storage.write(final_key, data, kind.content_type)
-    except StorageError:
-        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
-
-    previous_key = candidate.resume_file_key
-    candidate.resume_file_key = final_key
-    candidate.resume_file_name = safe_file_name(upload.file_name, kind)
-    candidate.resume_file_type = kind.type
-    candidate.resume_file_size = len(data)
-    candidate.resume_file_uploaded_at = _now()
-    candidate.resume_uploaded_by_user_id = staff.id if staff else None
-    upload.status = "confirmed"
-    db.commit()
-
-    _delete_quietly(storage, upload.storage_key)
-    if previous_key and previous_key != final_key:
-        _delete_quietly(storage, previous_key)
-    db.refresh(candidate)
-    return resume_file_read(candidate, for_staff=staff is not None)
+    return data, kind
 
 
 def remove_own_resume(db: Session, user: User) -> None:
@@ -388,3 +399,121 @@ def erase_candidate_files(db: Session, candidate: Candidate) -> int:
     db.query(ResumeUpload).filter(ResumeUpload.candidate_id == candidate.id).delete(synchronize_session=False)
     _clear_file(candidate)
     return deleted
+
+
+# --- résumé shown to the client on the presentation link ------------------------------------------------------------
+#
+# Nothing is shown unless the team chose: the candidate's own file, after someone checked that it has no phone, e-mail
+# or address (the check is tied to that exact file), or a version without contacts attached in the panel.
+
+
+def client_resume_valid(application: Application) -> bool:
+    if application.client_resume_mode == "original":
+        return bool(application.client_resume_key and application.client_resume_key == application.candidate.resume_file_key)
+    return application.client_resume_mode == "redacted" and bool(application.client_resume_key)
+
+
+def client_resume_state(application: Application) -> ClientResumeState:
+    current = None
+    if application.client_resume_mode:
+        set_by = application.client_resume_set_by
+        current = ClientResumeRead(
+            mode=application.client_resume_mode,
+            name=application.client_resume_name,
+            type=application.client_resume_type,
+            size=application.client_resume_size,
+            set_by_name=set_by.name if set_by else None,
+            set_at=application.client_resume_set_at,
+            valid=client_resume_valid(application),
+        )
+    return ClientResumeState(current=current, original_available=bool(application.candidate.resume_file_key))
+
+
+def _clear_client_resume(application: Application, storage: ResumeStorage | None) -> None:
+    if application.client_resume_mode == "redacted" and application.client_resume_key and storage is not None:
+        _delete_quietly(storage, application.client_resume_key)
+    application.client_resume_mode = None
+    application.client_resume_key = None
+    application.client_resume_name = None
+    application.client_resume_type = None
+    application.client_resume_size = None
+    application.client_resume_set_by_user_id = None
+    application.client_resume_set_at = None
+
+
+def use_original_for_client(db: Session, staff: User, application: Application) -> ClientResumeState:
+    """The team checked the candidate's file has no phone, e-mail or address: the client may see it as it is."""
+    candidate = application.candidate
+    if not candidate.resume_file_key:
+        raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
+    _clear_client_resume(application, resume_storage.get_resume_storage())
+    application.client_resume_mode = "original"
+    application.client_resume_key = candidate.resume_file_key
+    application.client_resume_name = candidate.resume_file_name
+    application.client_resume_type = candidate.resume_file_type
+    application.client_resume_size = candidate.resume_file_size
+    application.client_resume_set_by_user_id = staff.id
+    application.client_resume_set_at = _now()
+    db.commit()
+    db.refresh(application)
+    return client_resume_state(application)
+
+
+def stop_showing_to_client(db: Session, application: Application) -> ClientResumeState:
+    _clear_client_resume(application, resume_storage.get_resume_storage())
+    db.commit()
+    db.refresh(application)
+    return client_resume_state(application)
+
+
+def start_client_upload(db: Session, staff: User, application: Application, payload: ResumeUploadStart) -> ResumeUploadTicket:
+    storage = _storage()
+    kind = _checked_kind(payload)
+    return _start_for(db, storage, application.candidate, payload, kind, staff=staff, application_id=application.id)
+
+
+def confirm_client_upload(db: Session, staff: User, application: Application, upload_id: int) -> ClientResumeState:
+    """The version without contacts: its own file (the candidate's file is not touched), shown to the client."""
+    storage = _storage()
+    upload = (
+        db.query(ResumeUpload)
+        .filter(
+            ResumeUpload.id == upload_id,
+            ResumeUpload.application_id == application.id,
+            ResumeUpload.uploaded_by_user_id == staff.id,
+            ResumeUpload.status == "pending",
+        )
+        .first()
+    )
+    data, kind = _received(db, storage, upload)
+    # Under the candidate's prefix, so the LGPD erasure deletes it with the rest.
+    final_key = f"resumes/{application.candidate_id}/client-{_token()}.{kind.extension}"
+    try:
+        storage.write(final_key, data, kind.content_type)
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+    _clear_client_resume(application, storage)
+    application.client_resume_mode = "redacted"
+    application.client_resume_key = final_key
+    application.client_resume_name = safe_file_name(upload.file_name, kind)
+    application.client_resume_type = kind.type
+    application.client_resume_size = len(data)
+    application.client_resume_set_by_user_id = staff.id
+    application.client_resume_set_at = _now()
+    upload.status = "confirmed"
+    db.commit()
+    _delete_quietly(storage, upload.storage_key)
+    db.refresh(application)
+    return client_resume_state(application)
+
+
+def client_resume_link(application: Application) -> ResumeLink:
+    """A 5-minute link to what the client may see (callers check the presentation link first)."""
+    if not client_resume_valid(application) or application.client_resume_type not in KINDS:
+        raise _error(status.HTTP_404_NOT_FOUND, messages.RESUME_FILE_MISSING)
+    storage = _storage()
+    file_type = application.client_resume_type
+    show_inline = file_type in INLINE_TYPES
+    name = application.client_resume_name or f"curriculo.{KINDS[file_type].extension}"
+    url = storage.signed_download(application.client_resume_key, name, KINDS[file_type].content_type, DOWNLOAD_LINK_SECONDS, inline=show_inline)
+    return ResumeLink(url=url, expires_in=DOWNLOAD_LINK_SECONDS, file_name=name, inline=show_inline)

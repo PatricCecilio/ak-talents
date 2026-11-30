@@ -43,6 +43,7 @@ export const STAGE_TONES: Record<string, string> = {
   ak_interview: 'bg-gold-50 text-gold-800',
   finalist: 'bg-amber-50 text-amber-800',
   client_approved: 'bg-emerald-50 text-emerald-800',
+  client_rejected: 'bg-red-50 text-red-700',
   hired: 'bg-emerald-100 text-emerald-900',
   rejected: 'bg-red-50 text-red-700',
   withdrawn: 'bg-slate-100 text-ink-600',
@@ -54,7 +55,8 @@ export const CANDIDATE_STAGE_FILTERS = [
   { value: 'screening', label: 'Em triagem' },
   { value: 'ak_interview', label: 'Entrevista AK' },
   { value: 'finalist', label: 'Enviado ao cliente' },
-  { value: 'client_approved', label: 'Aprovado pelo cliente' },
+  { value: 'client_approved', label: 'Cliente aprovou' },
+  { value: 'client_rejected', label: 'Cliente recusou' },
   { value: 'hired', label: 'Contratado' },
   { value: 'rejected', label: 'Reprovado' },
   { value: 'withdrawn', label: 'Desistiu' },
@@ -199,9 +201,9 @@ export const ACTIVITY_DOT: Record<string, string> = {
   job_published: 'bg-violet-600',
 }
 
-/** Board columns (exits rejected/withdrawn stay hidden unless asked). */
+/** Board columns (exits client_rejected/rejected/withdrawn stay hidden unless asked). */
 export const BOARD_COLUMNS = ['new', 'screening', 'ak_interview', 'finalist', 'client_approved', 'hired'] as const
-export const EXIT_STAGES = ['rejected', 'withdrawn'] as const
+export const EXIT_STAGES = ['client_rejected', 'rejected', 'withdrawn'] as const
 
 export const COLUMN_TITLES: Record<string, string> = {
   new: 'Nova',
@@ -209,6 +211,7 @@ export const COLUMN_TITLES: Record<string, string> = {
   ak_interview: 'Entrevista AK',
   finalist: 'Enviado ao cliente',
   client_approved: 'Cliente aprovou',
+  client_rejected: 'Cliente recusou',
   hired: 'Contratado',
   rejected: 'Reprovado',
   withdrawn: 'Desistiu',

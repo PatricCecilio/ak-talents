@@ -162,7 +162,7 @@ class PipelineTestCase(unittest.TestCase):
         ok = self.move(application_id, "finalist")
         self.assertEqual(ok.status_code, 200, ok.text)
         self.assertEqual(ok.json()["stage_label"], "Enviado ao cliente")
-        self.assertEqual({option["value"] for option in ok.json()["allowed_next_stages"]}, {"client_approved", "rejected", "ak_interview", "withdrawn"})
+        self.assertEqual({option["value"] for option in ok.json()["allowed_next_stages"]}, {"client_approved", "client_rejected", "ak_interview", "rejected", "withdrawn"})
         with self.SessionLocal() as db:
             summary = db.get(Application, application_id).finalist_summary
         # Plain-text copy for the old company portal.
@@ -288,7 +288,7 @@ class PipelineTestCase(unittest.TestCase):
         self.assertEqual(self.stage_of(hired), "hired")
 
     def test_ak_records_the_client_answer_with_a_required_observation(self) -> None:
-        for to_stage, verb in (("client_approved", "aprovou"), ("rejected", "recusou")):
+        for to_stage, verb in (("client_approved", "aprovou"), ("client_rejected", "recusou")):
             with self.subTest(to_stage=to_stage):
                 application_id = self.make_application("finalist")
                 missing = self.move(application_id, to_stage, note="   ")
@@ -310,7 +310,8 @@ class PipelineTestCase(unittest.TestCase):
     def test_new_labels_and_every_stored_stage_has_one(self) -> None:
         self.assertEqual(STAGE_LABELS[Stage.ak_interview], "Entrevista AK")
         self.assertEqual(STAGE_LABELS[Stage.finalist], "Enviado ao cliente")
-        self.assertEqual(STAGE_LABELS[Stage.client_approved], "Aprovado pelo cliente")
+        self.assertEqual(STAGE_LABELS[Stage.client_approved], "Cliente aprovou")
+        self.assertEqual(STAGE_LABELS[Stage.client_rejected], "Cliente recusou")
         self.assertEqual(set(STAGE_LABELS), set(Stage))
 
     def test_hiring_can_keep_the_job_open_for_more_positions(self) -> None:

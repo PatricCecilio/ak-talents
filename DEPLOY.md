@@ -512,6 +512,18 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **Fluxo:** "Gerar resumo com IA" (precisa de parecer completo) → rascunho → "Editar texto" → "Aprovar para envio" (registra quem e quando). Uma versão aprovada não muda: editá-la cria um rascunho novo, e o cliente continua vendo a aprovada até a nova ser aprovada. Se o parecer mudar depois da aprovação, o painel avisa.
 - **Política de Privacidade:** versão `2026-11-29.2`, com "Inteligência artificial como apoio" na seção 3 e o item da OpenAI atualizado na seção 4.
 
+### J13. Link de apresentação para o cliente (migração 0021)
+
+**Ordem obrigatória:** rode a `0021_client_links` **antes** do deploy da API (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0021_client_links`). A API nova lê as colunas novas de `applications` em toda candidatura; a API antiga as ignora.
+
+- **A 0021 só acrescenta** (com volta): `client_share_links` (um por link: hash SHA-256 do token, validade, desativação, acessos), `client_link_events` (acessos, aberturas de currículo, decisões e tentativas inválidas, com hash do IP com chave, nunca o IP), `panel_notifications` (avisos do painel), em `applications` as colunas `client_resume_*` (o currículo que o cliente vê) e em `resume_uploads` a coluna `application_id` (envio da versão sem contatos). A etapa nova "Cliente recusou" (`client_rejected`) não precisa de migração.
+- **Variáveis opcionais (ak-talent-api):** `CLIENT_LINK_DEFAULT_DAYS` (15) e `CLIENT_LINK_FAILED_PER_HOUR` (20 tentativas inválidas por visitante por hora). O endereço do link usa `FRONTEND_URL`.
+- **Segurança:** token de 256 bits, guardado só como hash (o endereço completo aparece uma vez, ao gerar); gerar outro desativa o anterior; "Desativar" a qualquer momento; respostas `no-store`, `X-Robots-Tag: noindex` e `Referrer-Policy: no-referrer` (API e página `/apresentacao/*` no `vercel.json`); a página não entra nas estatísticas da Vercel; limite por IP (60/min) e de tentativas inválidas contadas no banco.
+- **O que o cliente vê:** nome, resumo aprovado (etapa 2), parecer completo (etapa 1) e o currículo escolhido pela equipe: o arquivo do candidato depois de "Conferi: não tem telefone, e-mail nem endereço" (a conferência vale só para aquele arquivo) ou uma versão sem contatos anexada no painel (arquivo próprio, em `resumes/<candidato>/client-…`, apagado junto na exclusão LGPD). Nunca telefone, e-mail, endereço ou cidade.
+- **Decisão:** Aprovar (motivo opcional) ou Reprovar (motivo obrigatório; "Outro motivo" pede texto). Move para "Cliente aprovou" ou "Cliente recusou", entra no histórico como "Cliente, pelo link de apresentação", vira nota "Retorno do cliente" e aviso no sino do painel. É final no link; a equipe muda no painel.
+- **Etapas:** "Aprovado pelo cliente" passou a se chamar "Cliente aprovou". "Cliente recusou" é uma etapa de saída (como "Reprovado"); para o candidato aparece "Processo encerrado". De "Enviado ao cliente", "Reprovado" agora é decisão da AK (sem observação obrigatória).
+- **Política de Privacidade:** versão `2026-11-30`: seção 4 (Empresas clientes, WhatsApp) e seção 5 (quem acessa o currículo) descrevem o link.
+
 ---
 
 ## Checklist antes de divulgar

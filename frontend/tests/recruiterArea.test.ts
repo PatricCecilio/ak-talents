@@ -21,12 +21,15 @@ test('from "Enviado ao cliente", AK records the client answer with a required ob
   assert.equal(AK_STAGE_LABELS.finalist, 'Enviado ao cliente')
   assert.equal(AK_STAGE_LABELS.ak_interview, 'Entrevista AK')
   assert.equal(isClientResponse('finalist', 'client_approved'), true)
-  assert.equal(isClientResponse('finalist', 'rejected'), true)
+  assert.equal(isClientResponse('finalist', 'rejected'), false)
   assert.equal(isClientResponse('finalist', 'ak_interview'), false)
   assert.equal(isClientResponse('screening', 'rejected'), false)
   assert.equal(isClientResponse('finalist', ''), false)
   assert.equal(moveOptionLabel('finalist', { value: 'client_approved', label: 'Aprovado pelo cliente' }), 'Cliente aprovou')
-  assert.equal(moveOptionLabel('finalist', { value: 'rejected', label: 'Reprovado' }), 'Cliente recusou')
+  assert.equal(moveOptionLabel('finalist', { value: 'client_rejected', label: 'Cliente recusou' }), 'Cliente recusou')
+  // From "Enviado ao cliente", "Reprovado" is AK's own decision (not the client's answer).
+  assert.equal(moveOptionLabel('finalist', { value: 'rejected', label: 'Reprovado' }), 'Reprovado')
+  assert.equal(isClientResponse('finalist', 'client_rejected'), true)
   assert.equal(moveOptionLabel('new', { value: 'rejected', label: 'Reprovado' }), 'Reprovado')
 
   const dialog = read('src/components/recruiter/MoveStageDialog.tsx')
@@ -35,7 +38,7 @@ test('from "Enviado ao cliente", AK records the client answer with a required ob
   assert.match(dialog, /Aguardando a resposta do cliente/)
   assert.doesNotMatch(dialog, /decisão da empresa/)
   // The backend records the same answer in the history.
-  assert.match(read('../backend/app/core/pipeline.py'), /Stage\.client_approved: "aprovou",\s*Stage\.rejected: "recusou",/)
+  assert.match(read('../backend/app/core/pipeline.py'), /Stage\.client_approved: "aprovou",\s*Stage\.client_rejected: "recusou",/)
 })
 
 test('stage labels on screen match the backend pipeline labels', () => {

@@ -6,6 +6,7 @@ export type StageValue =
   | 'ak_interview'
   | 'finalist'
   | 'client_approved'
+  | 'client_rejected'
   | 'hired'
   | 'rejected'
   | 'withdrawn'
@@ -96,6 +97,8 @@ export interface ApplicationDetail {
   opinion: OpinionState
   /** Summary for the client, drafted by AI and approved by the team. */
   ai_summary: AISummaryState
+  /** What the client sees of the résumé on the presentation link. */
+  client_resume: ClientResumeState
   cover_letter: string | null
   is_hidden: boolean
   candidate: {
@@ -216,4 +219,75 @@ export interface AISummaryState {
   /** The opinion changed after the approved summary was written. */
   opinion_changed: boolean
   versions: number
+}
+
+export interface ClientResume {
+  mode: 'original' | 'redacted'
+  name: string | null
+  type: string | null
+  size: number | null
+  set_by_name: string | null
+  set_at: string | null
+  /** False when the candidate sent another file after the check. */
+  valid: boolean
+}
+
+export interface ClientResumeState {
+  current: ClientResume | null
+  original_available: boolean
+}
+
+export interface ClientLinkInfo {
+  created_at: string
+  expires_at: string
+  created_by_name: string | null
+  view_count: number
+  last_viewed_at: string | null
+}
+
+export interface FinalistReadiness {
+  application_id: number
+  name: string
+  stage: StageValue
+  stage_label: string
+  opinion_ready: boolean
+  summary_approved: boolean
+  resume: 'original' | 'redacted' | 'none' | 'outdated'
+}
+
+export interface LinkEvent {
+  kind: string
+  label: string
+  candidate_name: string | null
+  detail: string | null
+  is_bot: boolean
+  at: string
+}
+
+export interface ClientLinkState {
+  active: ClientLinkInfo | null
+  default_days: number
+  finalists: FinalistReadiness[]
+  events: LinkEvent[]
+}
+
+export interface ClientLinkCreated {
+  /** Shown only now: the API keeps just a hash of the token. */
+  url: string
+  state: ClientLinkState
+}
+
+export interface PanelNotification {
+  id: number
+  kind: string
+  message: string
+  job_id: number | null
+  application_id: number | null
+  created_at: string
+  read: boolean
+}
+
+export interface NotificationsResponse {
+  unread: number
+  items: PanelNotification[]
 }

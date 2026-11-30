@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # "Gerar resumo com IA" in the panel (counted in the database): per team member per hour, per application per day.
     AI_SUMMARIES_PER_HOUR: int = 30
     AI_SUMMARIES_PER_APPLICATION_PER_DAY: int = 10
+    # Presentation link for the client (no login): days until it expires, and failed attempts (unknown, expired or
+    # revoked links) per visitor per hour before refusing (counted in the database).
+    CLIENT_LINK_DEFAULT_DAYS: int = 15
+    CLIENT_LINK_FAILED_PER_HOUR: int = 20
     APPINTELLI_INTEGRATION_SECRET: str = ""
     RATE_LIMIT_ENABLED: bool = True
     # True only when running behind Vercel: take the client IP from Vercel's (non-spoofable) headers.

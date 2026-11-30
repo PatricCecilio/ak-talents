@@ -14,6 +14,7 @@ import { addApplicationNote, getApplicationDetail } from '../services/pipelineSe
 import type { ApplicationDetail } from '../types/pipeline'
 import { AboutJob } from './AboutJob'
 import { AISummaryCard } from './AISummaryCard'
+import { ClientResumeCard } from './ClientResumeCard'
 import { OpinionCard } from './OpinionCard'
 import { getPanelJob } from './panelApi'
 import { PANEL_BASE } from './panelFormat'
@@ -28,6 +29,7 @@ const ROLE_LABELS: Record<string, string> = {
   recruiter: 'Recrutador',
   // Old company portal decisions stay in the history.
   company: 'Empresa cliente',
+  client_link: 'Cliente, pelo link de apresentação',
 }
 
 type Tab = 'candidato' | 'curriculo' | 'vaga'
@@ -248,6 +250,10 @@ export function ApplicationPage() {
 
           {detail.opinion.opinion || detail.opinion.can_edit || detail.ai_summary.current ? (
             <AISummaryCard applicationId={detail.id} state={detail.ai_summary} onChange={(aiSummary) => setDetail({ ...detail, ai_summary: aiSummary })} />
+          ) : null}
+
+          {detail.opinion.opinion || detail.opinion.can_edit || detail.client_resume.current ? (
+            <ClientResumeCard applicationId={detail.id} state={detail.client_resume} onChange={(clientResume) => setDetail({ ...detail, client_resume: clientResume })} />
           ) : null}
 
           {/* Screening answers only while SCREENING_QUESTIONS_ENABLED is on (they stay in the database). */}

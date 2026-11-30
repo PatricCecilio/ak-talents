@@ -68,7 +68,7 @@ test('dates and labels in Portuguese', () => {
 
 test('board: the six stages in order, exits hidden by default; same names as the pipeline', () => {
   assert.deepEqual([...BOARD_COLUMNS], ['new', 'screening', 'ak_interview', 'finalist', 'client_approved', 'hired'])
-  assert.deepEqual([...EXIT_STAGES], ['rejected', 'withdrawn'])
+  assert.deepEqual([...EXIT_STAGES], ['client_rejected', 'rejected', 'withdrawn'])
   assert.equal(COLUMN_TITLES.finalist, 'Enviado ao cliente')
   assert.equal(COLUMN_TITLES.client_approved, 'Cliente aprovou')
   const page = read('src/panel/JobPage.tsx')

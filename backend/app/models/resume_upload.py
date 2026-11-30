@@ -21,6 +21,9 @@ class ResumeUpload(Base):
     candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"), index=True, nullable=False)
     # Migration 0018: the AK team member who started it (None: the candidate, on the site or in the public form).
     uploaded_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # Migration 0021: set when the team uploads the version without contacts for the client link of this application
+    # (the candidate's own file is not touched).
+    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), nullable=True)
     storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
     file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     declared_size: Mapped[int] = mapped_column(Integer, nullable=False)

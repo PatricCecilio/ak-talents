@@ -49,6 +49,8 @@ from app.services.panel_people_service import (
     update_team_member,
 )
 from app.services.panel_service import job_detail, list_jobs, overview, search
+from app.schemas.client_link import NotificationsResponse
+from app.services.notification_service import list_notifications, mark_read
 from app.services.recruiter_service import set_job_responsible
 
 router = APIRouter()
@@ -268,3 +270,19 @@ def put_team_member_active(
     user_id: int, payload: ActiveUpdate, db: Session = Depends(get_db), current_user: User = Depends(admin_only)
 ):
     return set_team_member_active(db, current_user, user_id, payload.is_active)
+
+
+@router.get("/notifications", response_model=NotificationsResponse)
+def get_notifications(db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    """Notices of the actor's jobs (e.g. the client decided on the presentation link), newest first."""
+    return list_notifications(db, current_user)
+
+
+@router.post("/notifications/read-all", response_model=NotificationsResponse)
+def read_all_notifications(db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    return mark_read(db, current_user)
+
+
+@router.post("/notifications/{notification_id}/read", response_model=NotificationsResponse)
+def read_notification(notification_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)):
+    return mark_read(db, current_user, notification_id)

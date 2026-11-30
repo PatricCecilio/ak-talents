@@ -10,6 +10,7 @@ import { getJobPipeline } from '../services/pipelineService'
 import type { AdminCompany } from '../types/user'
 import type { ApplicationCard, JobPipelineResponse, StageValue } from '../types/pipeline'
 import { AddCandidateDialog } from './AddCandidateDialog'
+import { ClientLinkPanel } from './ClientLinkPanel'
 import { usePanel, usePanelActions } from './panelContext'
 import { getPanelCompanies, getPanelJob } from './panelApi'
 import {
@@ -63,6 +64,7 @@ export function JobPage() {
   const [referring, setReferring] = useState<ApplicationCard | null>(null)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [companies, setCompanies] = useState<AdminCompany[]>([])
   const [dragged, setDragged] = useState<ApplicationCard | null>(null)
 
@@ -102,7 +104,7 @@ export function JobPage() {
   const columns: readonly StageValue[] = showExits ? [...BOARD_COLUMNS, ...EXIT_STAGES] : BOARD_COLUMNS
   const visibleCards = showExits ? cards : cards.filter((card) => !(EXIT_STAGES as readonly string[]).includes(card.stage))
   const otherActive = (card: ApplicationCard) =>
-    cards.filter((other) => other.id !== card.id && !['hired', 'rejected', 'withdrawn'].includes(other.stage)).length
+    cards.filter((other) => other.id !== card.id && !['hired', 'client_rejected', 'rejected', 'withdrawn'].includes(other.stage)).length
 
   function cardActions(card: ApplicationCard): MenuAction[] {
     return [
@@ -191,7 +193,13 @@ export function JobPage() {
           </h1>
           <p className="mt-0.5 text-sm text-ink-600">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={panelButton.outline} onClick={() => setSharing(true)}>
+            Link para o cliente
+            {(pipeline?.job.finalists_waiting ?? 0) > 0 ? (
+              <span className="rounded-full bg-gold-100 px-2 py-0.5 text-xs text-gold-800">{pipeline?.job.finalists_waiting}</span>
+            ) : null}
+          </button>
           {isAdmin && job.status !== 'archived' ? (
             <button
               type="button"
@@ -427,6 +435,11 @@ export function JobPage() {
             refreshCounts()
           }}
         />
+      ) : null}
+      {sharing ? (
+        <PanelDialog title="Link para o cliente" onClose={() => setSharing(false)} wide>
+          <ClientLinkPanel jobId={job.id} jobTitle={job.title} />
+        </PanelDialog>
       ) : null}
       {editing ? (
         <PanelDialog title="Editar vaga" onClose={() => setEditing(false)} wide>

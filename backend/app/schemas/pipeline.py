@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.core.pipeline import STAGE_LABELS, Stage
 from app.schemas.candidate import ResumeFileRead
+from app.schemas.client_link import ClientResumeState
 
 
 class StageOption(BaseModel):
@@ -242,6 +243,8 @@ class ApplicationDetail(BaseModel):
     finalist_summary: str | None
     opinion: OpinionState
     ai_summary: AISummaryState
+    # What the client sees of the résumé on the presentation link.
+    client_resume: ClientResumeState
     cover_letter: str | None
     is_hidden: bool
     candidate: CandidateContact
