@@ -120,6 +120,13 @@ export interface JobFormValues {
   benefits: string
   contract_type: string
   openings: string
+  city: string
+  state: string
+  area: string
+  level: string
+  workload: string
+  pcd: boolean
+  valid_through: string
   recruiter_id: string
   status: JobStatusValue
 }
@@ -137,6 +144,13 @@ export const EMPTY_JOB_FORM: JobFormValues = {
   benefits: '',
   contract_type: '',
   openings: '',
+  city: '',
+  state: '',
+  area: '',
+  level: '',
+  workload: '',
+  pcd: false,
+  valid_through: '',
   recruiter_id: '',
   status: 'draft',
 }
@@ -154,6 +168,13 @@ interface JobLike {
   benefits?: string | null
   contract_type?: string | null
   openings?: number | null
+  city?: string | null
+  state?: string | null
+  area?: string | null
+  level?: string | null
+  workload?: string | null
+  pcd?: boolean
+  valid_through?: string | null
   recruiter_id: number | null
   status: string
 }
@@ -193,6 +214,13 @@ export function jobToForm(job: JobLike): JobFormValues {
     benefits: job.benefits ?? '',
     contract_type: job.contract_type ?? '',
     openings: optionalNumberText(job.openings),
+    city: job.city ?? '',
+    state: job.state ?? '',
+    area: job.area ?? '',
+    level: job.level ?? '',
+    workload: job.workload ?? '',
+    pcd: Boolean(job.pcd),
+    valid_through: job.valid_through ?? '',
     recruiter_id: optionalNumberText(job.recruiter_id),
     status: normalizeJobStatus(job.status),
   }
@@ -205,7 +233,7 @@ function optionalNumber(value: string): number | null {
   return Number.isFinite(number) ? number : null
 }
 
-type ContractTypeValue = 'clt' | 'temporary' | 'internship' | 'pj'
+type ContractTypeValue = 'clt' | 'temporary' | 'internship' | 'pj' | 'apprentice'
 
 export interface JobFormPayload {
   company_id: number
@@ -220,6 +248,13 @@ export interface JobFormPayload {
   benefits: string | null
   contract_type: ContractTypeValue | null
   openings: number | null
+  city: string | null
+  state: string | null
+  area: string | null
+  level: string | null
+  workload: string | null
+  pcd: boolean
+  valid_through: string | null
   recruiter_id: number | null
   status: JobStatusValue
 }
@@ -234,6 +269,7 @@ export function jobFormToPayload(values: JobFormValues): { payload: JobFormPaylo
   if (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax) {
     return { payload: null, error: 'O salário mínimo não pode ser maior que o salário máximo.' }
   }
+  if (values.state && !values.city.trim()) return { payload: null, error: 'Informe a cidade da vaga (ou deixe a UF em branco).' }
   const openings = optionalNumber(values.openings)
   if (openings !== null && (!Number.isInteger(openings) || openings < 1 || openings > 999)) {
     return { payload: null, error: 'A quantidade de vagas deve ser um número de 1 a 999.' }
@@ -252,6 +288,13 @@ export function jobFormToPayload(values: JobFormValues): { payload: JobFormPaylo
       benefits: blankToNull(values.benefits),
       contract_type: (values.contract_type || null) as ContractTypeValue | null,
       openings,
+      city: blankToNull(values.city),
+      state: blankToNull(values.state),
+      area: blankToNull(values.area),
+      level: blankToNull(values.level),
+      workload: blankToNull(values.workload),
+      pcd: values.pcd,
+      valid_through: blankToNull(values.valid_through),
       recruiter_id: values.recruiter_id ? Number(values.recruiter_id) : null,
       status: values.status,
     },

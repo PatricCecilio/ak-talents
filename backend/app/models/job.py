@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, false
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -28,6 +28,14 @@ class Job(Base):
     benefits: Mapped[str | None] = mapped_column(Text, nullable=True)
     contract_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     openings: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Filters on /vagas and Google Jobs (migration 0022). location ("Campinas - SP") follows city and state when set.
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    state: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    area: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    level: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    workload: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    pcd: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    valid_through: Mapped[date | None] = mapped_column(Date, nullable=True)
     # draft (Rascunho), approved (Publicada: the only status shown on the site), closed (Encerrada) or archived
     # (Arquivada: out of every list; applications and history kept; unarchiving brings it back as closed).
     status: Mapped[str] = mapped_column(String(40), default="draft", nullable=False)

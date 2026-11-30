@@ -1,4 +1,5 @@
 import type { Job } from '../types/user'
+import { AREA_OPTIONS, LEVEL_OPTIONS, WORKLOAD_OPTIONS, optionLabel } from './jobOptions.ts'
 
 const WORK_MODE_LABELS: Record<string, string> = {
   remote: 'Remoto',
@@ -17,6 +18,7 @@ export const CONTRACT_TYPE_OPTIONS = [
   { value: 'temporary', label: 'Temporário' },
   { value: 'internship', label: 'Estágio' },
   { value: 'pj', label: 'PJ' },
+  { value: 'apprentice', label: 'Jovem aprendiz' },
 ] as const
 
 export function formatContractType(contractType: string | null | undefined): string {
@@ -57,6 +59,10 @@ export function formatJobStatus(status: string | null | undefined): string {
 }
 
 export function formatSalary(job: Pick<Job, 'salary_min' | 'salary_max'>): string {
+  if (job.salary_min && job.salary_max && job.salary_min === job.salary_max) {
+    return `R$ ${job.salary_min.toLocaleString('pt-BR')}`
+  }
+
   if (job.salary_min && job.salary_max) {
     return `R$ ${job.salary_min.toLocaleString('pt-BR')} - R$ ${job.salary_max.toLocaleString('pt-BR')}`
   }
@@ -79,7 +85,8 @@ export interface JobHighlight {
 
 /** What candidates want to know first, in this order; only the fields the company filled in. */
 export function jobHighlights(
-  job: Pick<Job, 'salary_min' | 'salary_max' | 'contract_type' | 'schedule' | 'work_mode' | 'openings' | 'benefits'>,
+  job: Pick<Job, 'salary_min' | 'salary_max' | 'contract_type' | 'schedule' | 'work_mode' | 'openings' | 'benefits'> &
+    Partial<Pick<Job, 'area' | 'level' | 'workload' | 'pcd' | 'valid_through'>>,
 ): JobHighlight[] {
   const items: JobHighlight[] = [
     { label: 'Salário', value: formatSalary(job) },
@@ -87,6 +94,11 @@ export function jobHighlights(
     { label: 'Horário ou escala', value: job.schedule?.trim() ?? '' },
     { label: 'Modelo', value: formatWorkMode(job.work_mode) },
     { label: 'Vagas', value: formatOpenings(job.openings) },
+    { label: 'Área', value: optionLabel(AREA_OPTIONS, job.area) },
+    { label: 'Nível', value: optionLabel(LEVEL_OPTIONS, job.level) },
+    { label: 'Jornada', value: optionLabel(WORKLOAD_OPTIONS, job.workload) },
+    { label: 'PCD', value: job.pcd ? 'Vaga para pessoas com deficiência' : '' },
+    { label: 'Inscrições até', value: job.valid_through ? job.valid_through.split('-').reverse().join('/') : '' },
     { label: 'Benefícios', value: job.benefits?.trim() ?? '' },
   ]
   return items.filter((item) => item.value)

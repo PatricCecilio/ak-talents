@@ -2,7 +2,7 @@ import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { createAdminJob, getAdminJob, updateAdminJob } from '../../services/adminService'
 import { EMPTY_JOB_FORM, JOB_STATUS_OPTIONS, jobFormToPayload, jobToForm, type JobFormValues } from '../../services/adminForms'
-import { CONTRACT_TYPE_OPTIONS } from '../../services/jobFormat'
+import { AREA_OPTIONS, CONTRACT_OPTIONS, LEVEL_OPTIONS, STATE_OPTIONS, WORKLOAD_OPTIONS } from '../../services/jobOptions'
 import { getTeam } from '../../services/recruiterService'
 import type { AdminCompany, AdminJob, StaffMember } from '../../types/user'
 import { Alert, Button, Input, LoadingSpinner, Select, Textarea } from '../ui'
@@ -44,7 +44,7 @@ export function JobForm({ jobId, companies, onSaved, onCancel }: JobFormProps) {
     }
   }, [jobId])
 
-  function update(field: keyof JobFormValues, value: string) {
+  function update(field: Exclude<keyof JobFormValues, 'pcd'>, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
@@ -151,25 +151,60 @@ export function JobForm({ jobId, companies, onSaved, onCancel }: JobFormProps) {
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)]">
         <Input
-          id={`${prefix}-location`}
+          id={`${prefix}-city`}
           label="Cidade da vaga"
-          value={values.location}
-          placeholder="Curitiba, PR"
-          onChange={(event) => update('location', event.target.value)}
+          value={values.city}
+          placeholder={values.location && !values.city ? values.location : 'Curitiba'}
+          onChange={(event) => update('city', event.target.value)}
         />
+        <Select id={`${prefix}-state`} label="UF" value={values.state} onChange={(event) => update('state', event.target.value)}>
+          <option value="">—</option>
+          {STATE_OPTIONS.map((uf) => (
+            <option key={uf} value={uf}>
+              {uf}
+            </option>
+          ))}
+        </Select>
         <Select id={`${prefix}-work-mode`} label="Modelo de trabalho" value={values.work_mode} onChange={(event) => update('work_mode', event.target.value)}>
           <option value="onsite">Presencial</option>
           <option value="hybrid">Híbrido</option>
-          <option value="remote">Remoto</option>
+          <option value="remote">Remoto (100%)</option>
+        </Select>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Select id={`${prefix}-area`} label="Área" value={values.area} onChange={(event) => update('area', event.target.value)}>
+          <option value="">Selecione</option>
+          {AREA_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <Select id={`${prefix}-level`} label="Nível" value={values.level} onChange={(event) => update('level', event.target.value)}>
+          <option value="">Selecione</option>
+          {LEVEL_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <Select id={`${prefix}-workload`} label="Jornada" value={values.workload} onChange={(event) => update('workload', event.target.value)}>
+          <option value="">Selecione</option>
+          {WORKLOAD_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </Select>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Select id={`${prefix}-contract`} label="Tipo de contrato" value={values.contract_type} onChange={(event) => update('contract_type', event.target.value)}>
           <option value="">Selecione</option>
-          {CONTRACT_TYPE_OPTIONS.map((option) => (
+          {CONTRACT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -186,6 +221,25 @@ export function JobForm({ jobId, companies, onSaved, onCancel }: JobFormProps) {
           onChange={(event) => update('openings', event.target.value)}
         />
       </div>
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+        <Input
+          id={`${prefix}-valid-through`}
+          label="Inscrições até (opcional)"
+          type="date"
+          value={values.valid_through}
+          onChange={(event) => update('valid_through', event.target.value)}
+        />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-ink-800">
+          <input
+            type="checkbox"
+            checked={values.pcd}
+            onChange={(event) => setValues((current) => ({ ...current, pcd: event.target.checked }))}
+            className="h-4 w-4"
+          />
+          Vaga para PCD (exclusiva ou afirmativa)
+        </label>
+      </div>
+      <p className="-mt-2 text-xs text-ink-600">Depois da data de inscrições, a vaga sai do site sozinha.</p>
       <Input
         id={`${prefix}-schedule`}
         label="Horário ou escala"

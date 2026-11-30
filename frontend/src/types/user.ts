@@ -30,7 +30,7 @@ export interface AuthResponse {
   user: User
 }
 
-export type ContractType = 'clt' | 'temporary' | 'internship' | 'pj'
+export type ContractType = 'clt' | 'temporary' | 'internship' | 'pj' | 'apprentice'
 
 export interface Job {
   id: number
@@ -47,6 +47,19 @@ export interface Job {
   benefits?: string | null
   contract_type?: ContractType | null
   openings?: number | null
+  /** Filters on /vagas and Google Jobs (all optional). */
+  city?: string | null
+  state?: string | null
+  area?: string | null
+  level?: string | null
+  workload?: string | null
+  pcd?: boolean
+  /** Last day of the posting (YYYY-MM-DD). */
+  valid_through?: string | null
+  /** When it went public (Google Jobs datePosted). */
+  published_at?: string | null
+  /** Only when the job shows the client company to candidates. */
+  company_name?: string | null
   status?: string
   is_active?: boolean
   created_at: string

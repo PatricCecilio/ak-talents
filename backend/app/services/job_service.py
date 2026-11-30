@@ -1,4 +1,7 @@
+from datetime import date, datetime, timedelta, timezone
+
 from fastapi import HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core import messages
@@ -8,6 +11,14 @@ from app.models.user import User, UserRole
 from app.schemas.job import JobCreate
 from app.services.screening_service import list_public_screening_questions
 from app.services.slug_service import generate_unique_job_slug
+
+
+# Brasília time (no daylight saving since 2019): a job "valid through" a day is listed until that day ends here.
+BRASILIA = timezone(timedelta(hours=-3))
+
+
+def _today() -> date:
+    return datetime.now(BRASILIA).date()
 
 
 def create_job(db: Session, current_user: User, payload: JobCreate) -> Job:
@@ -47,6 +58,8 @@ def publishable_jobs(db: Session):
         db.query(Job)
         .join(Company, Job.company_id == Company.id)
         .filter(Job.is_active.is_(True), Job.status == "approved", Company.is_active.is_(True))
+        # A job past its last day leaves the site by itself (Google does not allow expired postings).
+        .filter(or_(Job.valid_through.is_(None), Job.valid_through >= _today()))
     )
 
 
@@ -78,6 +91,15 @@ def public_job_to_read(db: Session, job: Job) -> dict:
         "benefits": job.benefits,
         "contract_type": job.contract_type,
         "openings": job.openings,
+        "city": job.city,
+        "state": job.state,
+        "area": job.area,
+        "level": job.level,
+        "workload": job.workload,
+        "pcd": bool(job.pcd),
+        "valid_through": job.valid_through,
         "created_at": job.created_at,
+        "published_at": job.published_at,
+        "company_name": job.company.company_name if job.show_company_to_candidates else None,
         "screening_questions": list_public_screening_questions(db, job.id),
     }

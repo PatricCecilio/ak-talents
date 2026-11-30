@@ -13,6 +13,7 @@ import { RESUME_ACCEPT, RESUME_FORMATS_TEXT, formatFileSize, resumeFileError } f
 import { uploadPublicResume } from '../services/resumeService'
 import { jobHighlights } from '../services/jobFormat'
 import { buildJobPreviewMeta } from '../services/jobPreviewMeta'
+import { REMOTE_NOTE, buildJobPosting, canPublishPosting } from '../services/jobPosting'
 import { PRIVACY_POLICY_PATH } from '../services/privacyPolicy'
 import { getJobBySlug } from '../services/jobService'
 import { createPublicApplication, getPublicScreening, submitScreeningAnswers } from '../services/applicationService'
@@ -246,6 +247,17 @@ export function JobDetailPage() {
     }
   }, [job])
 
+  // Google Jobs: JobPosting structured data, built from what this page shows (removed when leaving the page).
+  useEffect(() => {
+    if (!job || !canPublishPosting(job)) return
+    const script = document.createElement('script')
+    script.type = 'application/ld+json'
+    script.dataset.jobPosting = job.slug
+    script.textContent = JSON.stringify(buildJobPosting(job, window.location.origin)).replace(/</g, '\\u003c')
+    document.head.append(script)
+    return () => script.remove()
+  }, [job])
+
   // "Candidatar-se": bring the form into view and put the cursor in the first field (matters on phones).
   useEffect(() => {
     if (focusRequest === 0) return
@@ -324,6 +336,7 @@ export function JobDetailPage() {
             <section className={highlights.length > 0 ? 'mt-8' : ''}>
               <h2 className="text-xl font-black text-ink-950">Descrição</h2>
               <p className="mt-3 whitespace-pre-line text-base leading-8 text-ink-700">{job.description}</p>
+              {job.work_mode === 'remote' ? <p className="mt-3 text-base font-bold text-ink-950">{REMOTE_NOTE}</p> : null}
             </section>
 
             {job.requirements ? (

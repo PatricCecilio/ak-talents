@@ -524,6 +524,16 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **Etapas:** "Aprovado pelo cliente" passou a se chamar "Cliente aprovou". "Cliente recusou" é uma etapa de saída (como "Reprovado"); para o candidato aparece "Processo encerrado". De "Enviado ao cliente", "Reprovado" agora é decisão da AK (sem observação obrigatória).
 - **Política de Privacidade:** versão `2026-11-30`: seção 4 (Empresas clientes, WhatsApp) e seção 5 (quem acessa o currículo) descrevem o link.
 
+### J14. Filtros em /vagas e Google Vagas (migração 0022)
+
+**Ordem obrigatória:** rode a `0022_job_filters` **antes** do deploy da API (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0022_job_filters`). A API nova lê as colunas novas em toda vaga; a API antiga as ignora.
+
+- **A 0022 só acrescenta** (com volta), tudo opcional: em `jobs`, `city`, `state` (UF), `area`, `level`, `workload` (jornada), `pcd` (falso nas vagas existentes) e `valid_through` (inscrições até). Cidade e UF são preenchidas a partir do "local" quando ele está como "Cidade - UF", "Cidade/UF" ou "Cidade, UF"; o resto fica vazio. "Jovem aprendiz" entra como tipo de contrato sem migração.
+- **Cadastro da vaga (painel):** Cidade + UF (o "local" mostrado passa a ser "Cidade - UF"), Área, Nível, Jornada, "Vaga para PCD" e "Inscrições até". Depois da data de inscrições, a vaga sai do site sozinha (lista, página e sitemap).
+- **/vagas:** palavra-chave (sem diferenciar acento) e filtros de estado, cidade, modelo, contrato, área, nível, jornada, faixa salarial, data de publicação e PCD, com contagem. Só aparecem filtros e opções que mudam o resultado. Tudo fica na URL (link compartilhável). No celular, painel "Filtrar". Filtra no navegador (poucas dezenas de vagas); passar para o servidor se passar de ~300.
+- **Google Vagas:** a página da vaga publica `JobPosting` (JSON-LD) montado com o que a página mostra. `hiringOrganization` segue a regra do Google para agências: o nome da empresa quando a vaga mostra a empresa ao candidato; senão `"confidential"`. Vaga sem cidade e não remota fica sem marcação (o Google exige local). Remota: `TELECOMMUTE` + Brasil, com a frase "Trabalho 100% remoto, para quem mora no Brasil." visível na página. Salário em BRL por mês.
+- **Sitemap e robots:** `/sitemap.xml` (função `frontend/api/sitemap.ts`, cache de 10 min) com as páginas públicas e cada vaga publicada; `public/robots.txt` aponta para ele e bloqueia `/painel`. Depois do deploy: enviar o sitemap no Google Search Console e testar uma vaga no Teste de pesquisa aprimorada (Rich Results Test).
+
 ---
 
 ## Checklist antes de divulgar

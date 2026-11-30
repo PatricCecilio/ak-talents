@@ -269,7 +269,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0021_client_links")
+        self.assertEqual(HEAD_REVISION, "0022_job_filters")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
         self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
 
@@ -437,6 +437,35 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue(set(client_columns) | {"client_resume_set_by_user_id"} <= self.columns("applications"))
         self.assertIn("application_id", self.columns("resume_uploads"))
         self.assertIn("token_hash", self.columns("client_share_links"))
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
+
+
+    def test_database_at_0021_gets_job_filter_fields_with_city_from_the_location(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            for column in ("city", "state", "area", "level", "workload", "pcd", "valid_through"):
+                connection.execute(f"alter table jobs drop column {column}")
+            connection.execute("insert into users (id, name, email, hashed_password, role, is_active, created_at) values (1, 'Rita', 'rita@example.com', 'x', 'recruiter', 1, '2026-09-01')")
+            connection.execute("insert into companies (id, user_id, company_name, status, is_active, created_at) values (1, 1, 'Loja', 'approved', 1, '2026-09-01')")
+            insert = (
+                "insert into jobs (id, company_id, title, slug, description, location, status, is_active, show_company_to_candidates, created_at) "
+                "values (?, 1, 'Vaga', ?, 'x', ?, 'approved', 1, 0, '2026-09-01')"
+            )
+            connection.execute(insert, (1, "a", "Campinas - SP"))
+            connection.execute(insert, (2, "b", "Remoto"))
+            connection.execute(insert, (3, "c", None))
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0021_client_links')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        self.assertTrue({"city", "state", "area", "level", "workload", "pcd", "valid_through"} <= self.columns("jobs"))
+        self.assertEqual(
+            self.query("select id, location, city, state, pcd, valid_through from jobs order by id"),
+            [(1, "Campinas - SP", "Campinas", "SP", 0, None), (2, "Remoto", None, None, 0, None), (3, None, None, None, 0, None)],
+        )
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
 
