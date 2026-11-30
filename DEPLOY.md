@@ -502,6 +502,16 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **Edição:** a partir de "Entrevista AK" (ou em qualquer etapa, se já existe um parecer). Cada edição cria uma versão; as anteriores ficam em "Versões anteriores". Quem abriu o formulário antes de outra pessoa salvar recebe um aviso, em vez de sobrescrever.
 - **Exclusão de dados (LGPD):** anonimizar o candidato apaga os pareceres.
 
+### J12. Resumo para o cliente com IA (migração 0020)
+
+**Ordem obrigatória:** rode a `0020_ai_summaries` **antes** do deploy da API (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0020_ai_summaries`). A API nova lê a tabela em toda candidatura aberta no painel; a API antiga a ignora.
+
+- **Variáveis (projeto `ak-talent-api`, Production):** `OPENAI_API_KEY` (obrigatória para o botão funcionar; marque como Sensitive) e `OPENAI_MODEL` (opcional, padrão `gpt-5.5`). Sem a chave, o cartão mostra "indisponível" e nada é enviado. Opcionais: `AI_SUMMARIES_PER_HOUR` (30 por pessoa da equipe) e `AI_SUMMARIES_PER_APPLICATION_PER_DAY` (10). Defina também um limite de gasto mensal no painel da OpenAI.
+- **A 0020 só acrescenta** (com volta): a tabela `application_ai_summaries`, uma linha por versão (texto, rascunho ou aprovado, o que a IA recebeu, modelo e tokens, quem gerou, editou e aprovou, e quando).
+- **O que vai para a OpenAI:** cargo, descrição e requisitos da vaga; o parecer; cargo desejado, experiência e habilidades do perfil; e o texto do currículo (PDF com texto ou DOCX) sem e-mail, telefone, CPF/CNPJ, CEP, endereço, links, @perfis, datas de nascimento, estado civil, filhos e outros dados pessoais, com o nome trocado por `[NOME]`. Fotos, PDFs escaneados e .doc antigos **não são enviados** (o painel avisa). O log da API registra só ids e tokens, nunca o texto.
+- **Fluxo:** "Gerar resumo com IA" (precisa de parecer completo) → rascunho → "Editar texto" → "Aprovar para envio" (registra quem e quando). Uma versão aprovada não muda: editá-la cria um rascunho novo, e o cliente continua vendo a aprovada até a nova ser aprovada. Se o parecer mudar depois da aprovação, o painel avisa.
+- **Política de Privacidade:** versão `2026-11-29.2`, com "Inteligência artificial como apoio" na seção 3 e o item da OpenAI atualizado na seção 4.
+
 ---
 
 ## Checklist antes de divulgar

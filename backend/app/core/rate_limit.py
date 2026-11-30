@@ -24,6 +24,8 @@ RESUME_LINK_LIMIT = "60/hour"
 STAFF_RESUME_UPLOAD_LIMIT = "120/hour"
 # The panel shows the file in the page and asks a new link when it expires: one per application opened.
 PANEL_RESUME_LINK_LIMIT = "300/hour"
+# "Gerar resumo com IA": per IP here; per person and per application in the database.
+AI_SUMMARY_LIMIT = "60/hour"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.
 PUBLIC_SCREENING_LIMIT = "30/minute"
 

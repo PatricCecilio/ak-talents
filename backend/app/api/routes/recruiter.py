@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
@@ -6,7 +6,11 @@ from app.core.pipeline import NOTE_KINDS
 from app.database.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.admin import AdminJobRead, JobResponsibleUpdate, StaffMemberRead
+from app.core.rate_limit import AI_SUMMARY_LIMIT, limiter
 from app.schemas.pipeline import (
+    AISummaryApprove,
+    AISummaryEdit,
+    AISummaryState,
     ApplicationDetail,
     JobPipelineResponse,
     NoteCreate,
@@ -21,6 +25,7 @@ from app.schemas.pipeline import (
 )
 from app.services.admin_service import job_to_admin_read
 from app.services.access import application_for, job_for
+from app.services.ai_summary_service import approve_summary, edit_summary, generate_summary
 from app.services.opinion_service import save_opinion
 from app.services.pipeline_service import add_note, allowed_next_stages, move_application
 from app.services.recruiter_read_service import get_application_detail, get_job_pipeline, list_recruiter_jobs
@@ -103,6 +108,30 @@ def save_application_opinion(
 ):
     """Write the opinion, or edit it: every save is a new version (the earlier ones stay in the history)."""
     return save_opinion(db, application_for(db, current_user, application_id), current_user, payload)
+
+
+@router.post("/applications/{application_id}/ai-summary/generate", response_model=AISummaryState)
+@limiter.limit(AI_SUMMARY_LIMIT)
+def generate_application_ai_summary(
+    request: Request, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """A new draft written by AI from the opinion, the profile and the résumé text (without contact data)."""
+    return generate_summary(db, application_for(db, current_user, application_id), current_user)
+
+
+@router.put("/applications/{application_id}/ai-summary", response_model=AISummaryState)
+def edit_application_ai_summary(
+    application_id: int, payload: AISummaryEdit, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return edit_summary(db, application_for(db, current_user, application_id), current_user, payload.body, payload.based_on_version)
+
+
+@router.post("/applications/{application_id}/ai-summary/approve", response_model=AISummaryState)
+def approve_application_ai_summary(
+    application_id: int, payload: AISummaryApprove, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """Records who approved it: only an approved summary can go to the client."""
+    return approve_summary(db, application_for(db, current_user, application_id), current_user, payload.based_on_version)
 
 
 @router.get("/jobs", response_model=RecruiterJobsResponse)

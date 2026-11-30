@@ -13,6 +13,7 @@ import { NOTE_KIND_OPTIONS, formatDateTime, formatDaysAgo, formatScreeningStatus
 import { addApplicationNote, getApplicationDetail } from '../services/pipelineService'
 import type { ApplicationDetail } from '../types/pipeline'
 import { AboutJob } from './AboutJob'
+import { AISummaryCard } from './AISummaryCard'
 import { OpinionCard } from './OpinionCard'
 import { getPanelJob } from './panelApi'
 import { PANEL_BASE } from './panelFormat'
@@ -237,8 +238,16 @@ export function ApplicationPage() {
               profileSalary={candidate.salary_expectation}
               editing={editingOpinion}
               onEditingChange={setEditingOpinion}
-              onSaved={(opinion) => setDetail({ ...detail, opinion })}
+              onSaved={(opinion) => {
+                setDetail({ ...detail, opinion })
+                // The AI summary depends on the opinion (can it be generated, did it change after approval).
+                setReloadKey((key) => key + 1)
+              }}
             />
+          ) : null}
+
+          {detail.opinion.opinion || detail.opinion.can_edit || detail.ai_summary.current ? (
+            <AISummaryCard applicationId={detail.id} state={detail.ai_summary} onChange={(aiSummary) => setDetail({ ...detail, ai_summary: aiSummary })} />
           ) : null}
 
           {/* Screening answers only while SCREENING_QUESTIONS_ENABLED is on (they stay in the database). */}

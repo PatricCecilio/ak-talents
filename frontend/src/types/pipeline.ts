@@ -94,6 +94,8 @@ export interface ApplicationDetail {
   finalist_summary: string | null
   /** AK opinion after the interview (current version and the earlier ones). */
   opinion: OpinionState
+  /** Summary for the client, drafted by AI and approved by the team. */
+  ai_summary: AISummaryState
   cover_letter: string | null
   is_hidden: boolean
   candidate: {
@@ -180,4 +182,38 @@ export interface OpinionPayload {
   recommendation: Recommendation
   comment?: string
   based_on_version: number | null
+}
+
+export interface AISummary {
+  version: number
+  body: string
+  status: 'draft' | 'approved'
+  /** ai (generated) or edit (written from an approved version). */
+  origin: 'ai' | 'edit'
+  opinion_version: number | null
+  resume_use: string | null
+  /** Why the résumé was not sent to the AI (null when its text was used). */
+  resume_note: string | null
+  model: string | null
+  input_tokens: number | null
+  output_tokens: number | null
+  created_by_name: string | null
+  created_at: string
+  edited_by_name: string | null
+  edited_at: string | null
+  approved_by_name: string | null
+  approved_at: string | null
+}
+
+export interface AISummaryState {
+  /** Latest version (draft or approved). */
+  current: AISummary | null
+  /** Latest approved version: what the client sees. */
+  approved: AISummary | null
+  available: boolean
+  can_generate: boolean
+  blocker: string | null
+  /** The opinion changed after the approved summary was written. */
+  opinion_changed: boolean
+  versions: number
 }

@@ -112,6 +112,16 @@ export function PrivacyPage() {
             contratante, e você pode pedir a revisão de qualquer resultado.
           </p>
           <p>
+            <strong>Inteligência artificial como apoio:</strong> quando você chega à etapa final de um processo, a nossa
+            equipe pode usar uma ferramenta de inteligência artificial (OpenAI) para redigir um rascunho do resumo
+            profissional que apresentamos à empresa contratante. A ferramenta recebe só informações profissionais: o texto
+            do currículo sem telefone, e-mail, endereço, documentos e dados pessoais (como idade e estado civil), com o seu
+            nome substituído por uma marca; o cargo, a experiência e as habilidades do perfil; o parecer da nossa equipe; e
+            os dados da vaga. Currículos em foto ou escaneados não são enviados. A IA não toma nenhuma decisão sobre você:
+            o texto é um rascunho que uma pessoa da nossa equipe revisa, corrige e aprova antes de qualquer envio, e fica
+            registrado quem aprovou. Você pode pedir a revisão do resumo ou que ele seja feito sem o uso de IA.
+          </p>
+          <p>
             Tratamos seus dados com base no seu consentimento, na execução de procedimentos ligados ao processo seletivo que
             você pediu para participar, no nosso legítimo interesse em manter a plataforma segura e no cumprimento de
             obrigações legais.
@@ -135,8 +145,10 @@ export function PrivacyPage() {
               </>,
               <>
                 <strong>OpenAI:</strong> quando você usa os assistentes de IA da plataforma (por exemplo, sugestões de perfil
-                para candidatos), as informações digitadas nesses assistentes são enviadas à OpenAI para gerar
-                a sugestão. Os dados de candidatura enviados pelo site não são enviados à OpenAI.
+                para candidatos), as informações digitadas nesses assistentes são enviadas à OpenAI para gerar a sugestão.
+                Para o rascunho do resumo apresentado à empresa contratante (seção 3), a OpenAI recebe só as informações
+                profissionais descritas ali, sem dados de contato, endereço ou documentos. Os servidores da OpenAI ficam fora
+                do Brasil.
               </>,
               <>
                 <strong>Hospedagem e infraestrutura:</strong> Vercel (site e servidor da plataforma) e Neon (banco de dados). O site também

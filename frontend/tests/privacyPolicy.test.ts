@@ -39,6 +39,12 @@ test('privacy page is routed and covers the required topics, with the real compa
     'Empresas clientes',
     'AppIntelli',
     'OpenAI',
+    // AI only drafts the summary for the client: professional data only, reviewed and approved by a person.
+    '<strong>Inteligência artificial como apoio:</strong>',
+    'sem telefone, e-mail, endereço, documentos e dados pessoais',
+    'Currículos em foto ou escaneados não são enviados',
+    'A IA não toma nenhuma decisão sobre você',
+    'registrado quem aprovou',
     'Por quanto tempo guardamos',
     'Seus direitos',
     'Como exercer seus direitos',

@@ -80,7 +80,7 @@ test('only a complete opinion lets the candidate go to the client (not the old f
 
 test('application page: opinion card after the candidate, form opened from the move dialog or ?parecer=1', () => {
   const page = read('src/panel/ApplicationPage.tsx')
-  assert.match(page, /<OpinionCard[\s\S]*onSaved=\{\(opinion\) => setDetail\(\{ \.\.\.detail, opinion \}\)\}/)
+  assert.match(page, /<OpinionCard[\s\S]*onSaved=\{\(opinion\) => \{\s*setDetail\(\{ \.\.\.detail, opinion \}\)/)
   assert.match(page, /searchParams\.get\('parecer'\) === '1'/)
   assert.match(page, /onWriteOpinion=\{\(\) => \{[\s\S]*setTab\('candidato'\)[\s\S]*setEditingOpinion\(true\)/)
   assert.ok(page.indexOf('<OpinionCard') < page.indexOf('title="Notas internas"'))

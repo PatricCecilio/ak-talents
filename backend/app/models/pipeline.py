@@ -73,3 +73,43 @@ class ApplicationOpinion(Base):
 
     application = relationship("Application", back_populates="opinions")
     author = relationship("User")
+
+
+class ApplicationAISummary(Base):
+    """Summary of the candidate for the client, drafted by AI and reviewed by the AK team (migration 0020).
+
+    One row per version. A draft can be edited in place; once approved a row no longer changes (editing it starts a
+    new draft), so the client always sees exactly what someone approved. The latest approved row goes to the client.
+    """
+
+    __tablename__ = "application_ai_summaries"
+    __table_args__ = (UniqueConstraint("application_id", "version", name="uq_application_ai_summaries_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    # draft or approved.
+    status: Mapped[str] = mapped_column(String(20), default="draft", nullable=False)
+    # ai (generated) or edit (a new draft written from an approved version).
+    origin: Mapped[str] = mapped_column(String(10), default="ai", nullable=False)
+    # What the AI received: the opinion version and how the résumé was used (text, image, scanned, unsupported,
+    # unreadable or none; app/services/resume_text.py).
+    opinion_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resume_use: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    edited_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    application = relationship("Application", back_populates="ai_summaries")
+    created_by = relationship("User", foreign_keys=[created_by_user_id])
+    edited_by = relationship("User", foreign_keys=[edited_by_user_id])
+    approved_by = relationship("User", foreign_keys=[approved_by_user_id])

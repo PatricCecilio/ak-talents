@@ -92,6 +92,51 @@ class OpinionState(BaseModel):
     can_edit: bool
 
 
+class AISummaryRead(BaseModel):
+    version: int
+    body: str
+    # draft or approved.
+    status: str
+    # ai (generated) or edit (written from an approved version).
+    origin: str
+    opinion_version: int | None
+    resume_use: str | None
+    # Why the résumé was not sent to the AI (None when its text was used).
+    resume_note: str | None
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    created_by_name: str | None
+    created_at: datetime
+    edited_by_name: str | None
+    edited_at: datetime | None
+    approved_by_name: str | None
+    approved_at: datetime | None
+
+
+class AISummaryState(BaseModel):
+    # Latest version (draft or approved) and the latest approved one, which is what the client sees.
+    current: AISummaryRead | None
+    approved: AISummaryRead | None
+    # OPENAI_API_KEY configured.
+    available: bool
+    can_generate: bool
+    # Why "Gerar resumo com IA" is off (no key, no complete opinion).
+    blocker: str | None
+    # The opinion changed after the approved summary was written.
+    opinion_changed: bool
+    versions: int
+
+
+class AISummaryEdit(BaseModel):
+    body: str = Field(max_length=8000)
+    based_on_version: int
+
+
+class AISummaryApprove(BaseModel):
+    based_on_version: int
+
+
 class StageHistoryRead(BaseModel):
     from_stage: str | None
     from_stage_label: str | None
@@ -196,6 +241,7 @@ class ApplicationDetail(BaseModel):
     stage_updated_at: datetime
     finalist_summary: str | None
     opinion: OpinionState
+    ai_summary: AISummaryState
     cover_letter: str | None
     is_hidden: bool
     candidate: CandidateContact

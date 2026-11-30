@@ -54,6 +54,12 @@ class Application(Base):
         cascade="all, delete-orphan",
         order_by="ApplicationOpinion.version",
     )
+    ai_summaries = relationship(
+        "ApplicationAISummary",
+        back_populates="application",
+        cascade="all, delete-orphan",
+        order_by="ApplicationAISummary.version",
+    )
     notes = relationship(
         "ApplicationNote",
         back_populates="application",

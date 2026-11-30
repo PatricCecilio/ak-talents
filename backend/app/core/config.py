@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     AUTO_CREATE_TABLES_ON_STARTUP: bool = True
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-5.5"
+    # "Gerar resumo com IA" in the panel (counted in the database): per team member per hour, per application per day.
+    AI_SUMMARIES_PER_HOUR: int = 30
+    AI_SUMMARIES_PER_APPLICATION_PER_DAY: int = 10
     APPINTELLI_INTEGRATION_SECRET: str = ""
     RATE_LIMIT_ENABLED: bool = True
     # True only when running behind Vercel: take the client IP from Vercel's (non-spoofable) headers.

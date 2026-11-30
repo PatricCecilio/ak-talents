@@ -1,4 +1,5 @@
 import type {
+  AISummaryState,
   ApplicationDetail,
   ApplicationNote,
   JobPipelineResponse,
@@ -42,5 +43,24 @@ export function saveOpinion(applicationId: number, payload: OpinionPayload): Pro
   return apiRequest<OpinionState>(`/recruiter/applications/${applicationId}/opinion`, {
     method: 'POST',
     body: payload,
+  })
+}
+
+/** A new draft written by AI (only professional data is sent; the team reviews and approves it). */
+export function generateAISummary(applicationId: number): Promise<AISummaryState> {
+  return apiRequest<AISummaryState>(`/recruiter/applications/${applicationId}/ai-summary/generate`, { method: 'POST' })
+}
+
+export function editAISummary(applicationId: number, body: string, basedOnVersion: number): Promise<AISummaryState> {
+  return apiRequest<AISummaryState>(`/recruiter/applications/${applicationId}/ai-summary`, {
+    method: 'PUT',
+    body: { body, based_on_version: basedOnVersion },
+  })
+}
+
+export function approveAISummary(applicationId: number, basedOnVersion: number): Promise<AISummaryState> {
+  return apiRequest<AISummaryState>(`/recruiter/applications/${applicationId}/ai-summary/approve`, {
+    method: 'POST',
+    body: { based_on_version: basedOnVersion },
   })
 }

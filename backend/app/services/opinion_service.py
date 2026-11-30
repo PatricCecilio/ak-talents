@@ -105,10 +105,14 @@ def save_opinion(db: Session, application: Application, author: User, payload: O
     return opinion_state(application)
 
 
+def opinion_is_complete(opinion: ApplicationOpinion | None) -> bool:
+    return bool(opinion and opinion.recommendation and opinion.strengths)
+
+
 def check_ready_for_client(application: Application, confirm_not_recommended: bool) -> None:
     """Moving to "Enviado ao cliente": a complete opinion, and a confirmation when it says "Não recomendo"."""
     opinion = current_opinion(application)
-    if opinion is None or opinion.recommendation is None or not opinion.strengths:
+    if not opinion_is_complete(opinion):
         raise _invalid(OPINION_REQUIRED)
     if opinion.recommendation == "not_recommend" and not confirm_not_recommended:
         raise _invalid(NOT_RECOMMENDED_CONFIRM)
