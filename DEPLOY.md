@@ -534,6 +534,18 @@ No computador, as mesmas variáveis vão no `backend/.env` com o bucket e o toke
 - **Google Vagas:** a página da vaga publica `JobPosting` (JSON-LD) montado com o que a página mostra. `hiringOrganization` segue a regra do Google para agências: o nome da empresa quando a vaga mostra a empresa ao candidato; senão `"confidential"`. Vaga sem cidade e não remota fica sem marcação (o Google exige local). Remota: `TELECOMMUTE` + Brasil, com a frase "Trabalho 100% remoto, para quem mora no Brasil." visível na página. Salário em BRL por mês.
 - **Sitemap e robots:** `/sitemap.xml` (função `frontend/api/sitemap.ts`, cache de 10 min) com as páginas públicas e cada vaga publicada; `public/robots.txt` aponta para ele e bloqueia `/painel`. Depois do deploy: enviar o sitemap no Google Search Console e testar uma vaga no Teste de pesquisa aprimorada (Rich Results Test).
 
+### J15. Currículo "versão AK Talent" por IA e resumo sem currículo (migração 0023)
+
+**Ordem obrigatória:** rode a `0023_ai_resumes` **antes** do deploy da API (`backend/scripts/migrar-producao.ps1`; confira com `ver-versao-producao.ps1` → `0023_ai_resumes`). A API nova lê a tabela em toda candidatura aberta no painel; a API antiga a ignora.
+
+- **A 0023 só acrescenta** (com volta): a tabela `application_ai_resumes`, uma linha por versão (conteúdo em JSON, rascunho/aprovado, origem texto ou imagem, se a imagem completa foi enviada, páginas, modelo e tokens, quem gerou, editou e aprovou, e a chave do PDF aprovado). O modo novo do currículo do cliente (`ak`) não precisa de migração.
+- **Dependência nova da API:** `reportlab` (BSD), para o PDF. Fontes da marca embutidas (Plus Jakarta Sans e Inter, estáticas, só latim, licença OFL ao lado) e logo em `backend/app/assets/`. Depois do deploy, gerar uma prévia no painel confirma que a Vercel levou os arquivos.
+- **Geração:** PDF/DOCX com texto → a IA recebe o mesmo texto limpo do resumo (sem contatos, documentos e dados pessoais; nome trocado). Foto ou PDF escaneado → só com "Ler a imagem com IA" e a confirmação do aviso; a imagem completa vai para a OpenAI e o envio fica registrado na linha (`image_sent`) e no log da API (ids, nunca o conteúdo). O nome do candidato nunca vai para a IA: o PDF usa o do cadastro. Mesmos limites do resumo.
+- **Revisão:** tela cheia com o original ao lado, editor por seção e prévia real do PDF (renderizada no servidor, sem IA). Mais de 2 páginas: aviso. Aprovar confere o texto com o detector de contatos (bloqueia e diz o que achou), gera o PDF, guarda em `resumes/<candidato>/client-ak-…pdf` (apagado na exclusão LGPD) e o torna o currículo do link do cliente. Versão aprovada não muda; editar cria rascunho novo.
+- **CSP:** `frame-src` ganhou `blob:` (prévia do PDF no painel).
+- **Resumo com IA:** caixa "Usar o currículo no resumo" (marcada por padrão); desmarcada, o currículo não é baixado nem enviado.
+- **Política de Privacidade:** versão `2026-11-30.2`, com "Currículo na versão AK Talent" na seção 3 (inclui o envio da imagem completa só quando a equipe escolhe, e o registro).
+
 ---
 
 ## Checklist antes de divulgar

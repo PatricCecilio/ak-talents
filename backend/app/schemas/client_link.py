@@ -102,7 +102,8 @@ class ClientLinkCreated(BaseModel):
 
 
 class ClientResumeRead(BaseModel):
-    mode: Literal["original", "redacted"]
+    # original (checked candidate file), redacted (version without contacts attached) or ak ("versão AK Talent").
+    mode: Literal["original", "redacted", "ak"]
     name: str | None
     type: str | None
     size: int | None

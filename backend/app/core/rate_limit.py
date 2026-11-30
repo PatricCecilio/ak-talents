@@ -28,6 +28,8 @@ PANEL_RESUME_LINK_LIMIT = "300/hour"
 AI_SUMMARY_LIMIT = "60/hour"
 # Presentation link for the client (no login): per IP here; failed attempts are also counted in the database.
 CLIENT_LINK_LIMIT = "60/minute;600/hour"
+# PDF preview of the "versão AK Talent" while it is edited (no AI, but rendering costs CPU).
+PANEL_PREVIEW_LIMIT = "60/minute"
 # Screening tokens are 256-bit and unguessable; this only curbs abuse.
 PUBLIC_SCREENING_LIMIT = "30/minute"
 

@@ -29,6 +29,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The résumé PDF preview tells the panel how many pages it has.
+    expose_headers=["X-Page-Count"],
 )
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)

@@ -48,6 +48,7 @@ RESUME_USE_NOTES = {
     "unsupported": "Arquivos .doc antigos não são lidos. O resumo usa o parecer e o perfil.",
     "unreadable": "Não foi possível ler o currículo. O resumo usa o parecer e o perfil.",
     "none": "Sem currículo anexado. O resumo usa o parecer e o perfil.",
+    "off": "Resumo feito sem o currículo (opção desmarcada): usa o parecer, o perfil e a vaga.",
 }
 
 SYSTEM_PROMPT = """Você escreve, para a AK Talent (consultoria de recrutamento), o resumo profissional de um candidato \
@@ -244,7 +245,7 @@ def _next_version(application: Application) -> int:
     return (application.ai_summaries[-1].version if application.ai_summaries else 0) + 1
 
 
-def generate_summary(db: Session, application: Application, user: User) -> AISummaryState:
+def generate_summary(db: Session, application: Application, user: User, use_resume: bool = True) -> AISummaryState:
     if not ai_available():
         raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, AI_UNAVAILABLE_MESSAGE)
     opinion = current_opinion(application)
@@ -252,7 +253,8 @@ def generate_summary(db: Session, application: Application, user: User) -> AISum
         raise _error(status.HTTP_409_CONFLICT, OPINION_FIRST)
     _check_limits(db, application, user)
 
-    resume = _resume_text(application)
+    # Turned off by the team: the résumé is neither downloaded nor sent.
+    resume = _resume_text(application) if use_resume else ResumeText("off")
     text, input_tokens, output_tokens = _ask_ai(build_prompt(application, resume))
     # The model writes [NOME] where the name would go; the team reads the first name instead.
     first_name = (application.candidate.full_name or "").split(" ")[0]

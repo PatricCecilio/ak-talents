@@ -36,6 +36,8 @@ export function AISummaryCard({ applicationId, state, onChange }: AISummaryCardP
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
   const [confirmRegenerate, setConfirmRegenerate] = useState(false)
+  // Off: the AI gets only the opinion, the profile and the job (the résumé is not sent).
+  const [useResume, setUseResume] = useState(true)
   const generate = useSaveState()
   const save = useSaveState()
   const approve = useSaveState()
@@ -46,7 +48,7 @@ export function AISummaryCard({ applicationId, state, onChange }: AISummaryCardP
 
   async function runGenerate() {
     setConfirmRegenerate(false)
-    await generate.run(async () => onChange(await generateAISummary(applicationId)), 'Não foi possível gerar o resumo agora. Tente de novo em instantes.')
+    await generate.run(async () => onChange(await generateAISummary(applicationId, useResume)), 'Não foi possível gerar o resumo agora. Tente de novo em instantes.')
   }
 
   function askGenerate() {
@@ -185,6 +187,13 @@ export function AISummaryCard({ applicationId, state, onChange }: AISummaryCardP
             ) : null}
             {confirmRegenerate ? null : generateButton}
           </div>
+          {state.can_generate ? (
+            <label className="flex items-center gap-2 text-sm text-ink-800">
+              <input type="checkbox" checked={useResume} onChange={(event) => setUseResume(event.target.checked)} className="h-4 w-4" />
+              Usar o currículo no resumo
+              {!useResume ? <span className="text-xs text-ink-600">(só o parecer, o perfil e a vaga)</span> : null}
+            </label>
+          ) : null}
           {confirmRegenerate ? (
             <div className="grid gap-2 rounded-lg border border-gold-100 bg-gold-50 p-3 text-sm text-gold-800">
               <p>Este rascunho foi editado. Um rascunho novo fica no lugar dele (o texto editado não vai para o cliente).</p>

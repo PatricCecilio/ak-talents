@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.core.pipeline import STAGE_LABELS, Stage
 from app.schemas.candidate import ResumeFileRead
+from app.schemas.ai_resume import AIResumeState
 from app.schemas.client_link import ClientResumeState
 
 
@@ -129,6 +130,11 @@ class AISummaryState(BaseModel):
     versions: int
 
 
+class AISummaryGenerate(BaseModel):
+    # False: the AI gets only the opinion, the profile and the job (the résumé is not downloaded nor sent).
+    use_resume: bool = True
+
+
 class AISummaryEdit(BaseModel):
     body: str = Field(max_length=8000)
     based_on_version: int
@@ -245,6 +251,8 @@ class ApplicationDetail(BaseModel):
     ai_summary: AISummaryState
     # What the client sees of the résumé on the presentation link.
     client_resume: ClientResumeState
+    # "Versão AK Talent" of the résumé (AI draft, edited and approved by the team).
+    ai_resume: AIResumeState
     cover_letter: str | None
     is_hidden: bool
     candidate: CandidateContact

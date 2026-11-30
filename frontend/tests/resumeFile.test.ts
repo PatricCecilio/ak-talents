@@ -117,6 +117,7 @@ test('CSP: frames and images only from the site and the services it already uses
   const directive = (name: string) => (csp.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name} `)) ?? '').split(/\s+/).slice(1)
   assert.deepEqual(directive('frame-src'), [
     "'self'",
+    'blob:', // PDF preview of the "versão AK Talent" in the panel (generated in the browser session)
     'https://accounts.google.com', // "Continuar com o Google" button
     'https://www.appintelli.com.br', // AppIntelli chat
     'https://*.r2.cloudflarestorage.com', // résumé PDF in the panel

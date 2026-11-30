@@ -30,6 +30,7 @@ from app.schemas.pipeline import (
 )
 from app.services.identity_service import normalize_email, normalize_phone
 from app.services.access import application_for, job_for, scope_jobs
+from app.services.ai_resume_service import resume_state
 from app.services.ai_summary_service import summary_state
 from app.services.opinion_service import opinion_state
 from app.services.resume_service import client_resume_state, resume_file_read
@@ -221,6 +222,7 @@ def get_application_detail(db: Session, application_id: int, actor: User) -> App
         opinion=opinion_state(application),
         ai_summary=summary_state(application),
         client_resume=client_resume_state(application),
+        ai_resume=resume_state(application),
         cover_letter=application.cover_letter,
         is_hidden=application.is_hidden,
         candidate=CandidateContact(

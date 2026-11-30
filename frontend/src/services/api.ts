@@ -99,3 +99,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return parseResponse<T>(response)
 }
+
+/** Same as apiRequest, for answers that are files (e.g. a PDF preview): the bytes and the response headers. */
+export async function apiFileRequest(path: string, options: RequestOptions = {}): Promise<{ blob: Blob; headers: Headers }> {
+  const token = localStorage.getItem(TOKEN_KEY)
+  const headers = new Headers(options.headers)
+  headers.set('Content-Type', 'application/json')
+  if (options.auth !== false && token) headers.set('Authorization', `Bearer ${token}`)
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined })
+  } catch {
+    throw new ApiError(0, NETWORK_ERROR_MESSAGE)
+  }
+  if (!response.ok) await parseResponse<never>(response)
+  return { blob: await response.blob(), headers: response.headers }
+}

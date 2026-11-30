@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 const root = new URL('../', import.meta.url)
-const read = (path: string) => readFileSync(new URL(path, root), 'utf8')
+const read = (path: string) => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n')
 
 test('summary card: a draft by AI that a person edits and approves; the client keeps the approved version', () => {
   const card = read('src/panel/AISummaryCard.tsx')
@@ -27,7 +27,10 @@ test('summary card: a draft by AI that a person edits and approves; the client k
   assert.match(card, /Aprovado por \{current\.approved_by_name/)
 
   const service = read('src/services/pipelineService.ts')
-  assert.match(service, /\/ai-summary\/generate`, \{ method: 'POST' \}/)
+  assert.match(service, /\/ai-summary\/generate`, \{ method: 'POST', body: \{ use_resume: useResume \} \}/)
+  // "Usar o currículo no resumo" (on by default).
+  assert.match(card, /const \[useResume, setUseResume\] = useState\(true\)/)
+  assert.match(card, /Usar o currículo no resumo/)
   assert.match(service, /\/ai-summary\/approve`/)
 
   const page = read('src/panel/ApplicationPage.tsx')

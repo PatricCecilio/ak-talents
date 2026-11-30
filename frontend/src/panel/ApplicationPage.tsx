@@ -253,7 +253,16 @@ export function ApplicationPage() {
           ) : null}
 
           {detail.opinion.opinion || detail.opinion.can_edit || detail.client_resume.current ? (
-            <ClientResumeCard applicationId={detail.id} state={detail.client_resume} onChange={(clientResume) => setDetail({ ...detail, client_resume: clientResume })} />
+            <ClientResumeCard
+              applicationId={detail.id}
+              state={detail.client_resume}
+              onChange={(clientResume) => setDetail({ ...detail, client_resume: clientResume })}
+              candidateName={candidate.name}
+              originalFile={candidate.resume_file}
+              aiResume={detail.ai_resume}
+              onAIResumeChange={(aiResume) => setDetail((previous) => (previous ? { ...previous, ai_resume: aiResume } : previous))}
+              onAIResumeApproved={() => setReloadKey((key) => key + 1)}
+            />
           ) : null}
 
           {/* Screening answers only while SCREENING_QUESTIONS_ENABLED is on (they stay in the database). */}

@@ -47,8 +47,8 @@ export function saveOpinion(applicationId: number, payload: OpinionPayload): Pro
 }
 
 /** A new draft written by AI (only professional data is sent; the team reviews and approves it). */
-export function generateAISummary(applicationId: number): Promise<AISummaryState> {
-  return apiRequest<AISummaryState>(`/recruiter/applications/${applicationId}/ai-summary/generate`, { method: 'POST' })
+export function generateAISummary(applicationId: number, useResume = true): Promise<AISummaryState> {
+  return apiRequest<AISummaryState>(`/recruiter/applications/${applicationId}/ai-summary/generate`, { method: 'POST', body: { use_resume: useResume } })
 }
 
 export function editAISummary(applicationId: number, body: string, basedOnVersion: number): Promise<AISummaryState> {

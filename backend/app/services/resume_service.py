@@ -411,7 +411,8 @@ def erase_candidate_files(db: Session, candidate: Candidate) -> int:
 def client_resume_valid(application: Application) -> bool:
     if application.client_resume_mode == "original":
         return bool(application.client_resume_key and application.client_resume_key == application.candidate.resume_file_key)
-    return application.client_resume_mode == "redacted" and bool(application.client_resume_key)
+    # redacted: a version without contacts attached by the team; ak: the "versão AK Talent" PDF approved in the panel.
+    return application.client_resume_mode in ("redacted", "ak") and bool(application.client_resume_key)
 
 
 def client_resume_state(application: Application) -> ClientResumeState:
@@ -431,7 +432,7 @@ def client_resume_state(application: Application) -> ClientResumeState:
 
 
 def _clear_client_resume(application: Application, storage: ResumeStorage | None) -> None:
-    if application.client_resume_mode == "redacted" and application.client_resume_key and storage is not None:
+    if application.client_resume_mode in ("redacted", "ak") and application.client_resume_key and storage is not None:
         _delete_quietly(storage, application.client_resume_key)
     application.client_resume_mode = None
     application.client_resume_key = None
@@ -539,6 +540,25 @@ def confirm_client_upload(db: Session, staff: User, application: Application, up
     _delete_quietly(storage, upload.storage_key)
     db.refresh(application)
     return client_resume_state(application)
+
+
+def use_ak_version_for_client(db: Session, staff: User, application: Application, pdf: bytes, file_name: str) -> str:
+    """Stores the approved "versão AK Talent" PDF and makes it the résumé the client sees. Returns its key (no commit)."""
+    storage = _storage()
+    key = f"resumes/{application.candidate_id}/client-ak-{_token()}.pdf"
+    try:
+        storage.write(key, pdf, KINDS["pdf"].content_type)
+    except StorageError:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, messages.RESUME_STORAGE_ERROR) from None
+    _clear_client_resume(application, storage)
+    application.client_resume_mode = "ak"
+    application.client_resume_key = key
+    application.client_resume_name = file_name
+    application.client_resume_type = "pdf"
+    application.client_resume_size = len(pdf)
+    application.client_resume_set_by_user_id = staff.id
+    application.client_resume_set_at = _now()
+    return key
 
 
 def client_resume_link(application: Application) -> ResumeLink:

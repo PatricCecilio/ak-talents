@@ -99,6 +99,8 @@ export interface ApplicationDetail {
   ai_summary: AISummaryState
   /** What the client sees of the résumé on the presentation link. */
   client_resume: ClientResumeState
+  /** "Versão AK Talent" of the résumé (AI draft, edited and approved by the team). */
+  ai_resume: AIResumeState
   cover_letter: string | null
   is_hidden: boolean
   candidate: {
@@ -222,7 +224,8 @@ export interface AISummaryState {
 }
 
 export interface ClientResume {
-  mode: 'original' | 'redacted'
+  /** original (checked file), redacted (attached version without contacts) or ak ("versão AK Talent"). */
+  mode: 'original' | 'redacted' | 'ak'
   name: string | null
   type: string | null
   size: number | null
@@ -290,4 +293,51 @@ export interface PanelNotification {
 export interface NotificationsResponse {
   unread: number
   items: PanelNotification[]
+}
+
+export interface ResumeExperience {
+  role: string
+  company: string
+  period: string
+  location: string
+  highlights: string[]
+}
+
+export interface ResumeContent {
+  summary: string
+  experiences: ResumeExperience[]
+  education: Array<{ course: string; institution: string; period: string }>
+  courses: string[]
+  skills: string[]
+  languages: Array<{ language: string; level: string }>
+}
+
+export interface AIResume {
+  version: number
+  content: ResumeContent
+  status: 'draft' | 'approved'
+  /** text (cleaned text), image (full image sent), edit (new draft from an approved one). */
+  source: 'text' | 'image' | 'edit'
+  image_sent: boolean
+  page_count: number | null
+  /** Contact data found in the text: approval is blocked while any. */
+  contacts_found: string[]
+  model: string | null
+  input_tokens: number | null
+  output_tokens: number | null
+  created_by_name: string | null
+  created_at: string
+  edited_by_name: string | null
+  edited_at: string | null
+  approved_by_name: string | null
+  approved_at: string | null
+}
+
+export interface AIResumeState {
+  current: AIResume | null
+  approved: AIResume | null
+  available: boolean
+  resume_kind: 'text' | 'image' | 'doc' | 'none'
+  blocker: string | null
+  max_pages: number
 }

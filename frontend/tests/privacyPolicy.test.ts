@@ -45,6 +45,10 @@ test('privacy page is routed and covers the required topics, with the real compa
     'Currículos em foto ou escaneados não são enviados',
     'A IA não toma nenhuma decisão sobre você',
     'registrado quem aprovou',
+    // "Versão AK Talent": professional data only; the full image only when the team chooses, and logged.
+    '<strong>Currículo na versão AK Talent:</strong>',
+    'Seu nome vem do nosso cadastro e não é enviado à IA.',
+    'cada envio fica registrado',
     'Por quanto tempo guardamos',
     'Seus direitos',
     'Como exercer seus direitos',

@@ -122,6 +122,18 @@ export function PrivacyPage() {
             registrado quem aprovou. Você pode pedir a revisão do resumo ou que ele seja feito sem o uso de IA.
           </p>
           <p>
+            <strong>Currículo na versão AK Talent:</strong> para apresentar você à empresa sem expor seus contatos, a nossa
+            equipe pode usar a mesma ferramenta de IA para reorganizar o seu currículo em um modelo padrão da AK Talent, só
+            com as informações profissionais que estão nele (resumo, experiências, formação, cursos, habilidades e
+            idiomas), sem telefone, e-mail, endereço, documentos, data de nascimento, estado civil, filhos, foto ou links.
+            Seu nome vem do nosso cadastro e não é enviado à IA. Quando o currículo tem texto (PDF ou Word), a ferramenta
+            recebe só esse texto já sem os dados de contato e pessoais. Quando o currículo é uma foto ou um PDF
+            escaneado, e só se a nossa equipe escolher essa opção, a imagem completa do currículo (que pode conter os seus
+            contatos) é enviada à OpenAI apenas para ler as informações profissionais; cada envio fica registrado. A
+            versão gerada é um rascunho: uma pessoa da nossa equipe confere com o original, corrige e aprova, e o sistema
+            verifica que não há contatos antes de ela ser usada.
+          </p>
+          <p>
             Tratamos seus dados com base no seu consentimento, na execução de procedimentos ligados ao processo seletivo que
             você pediu para participar, no nosso legítimo interesse em manter a plataforma segura e no cumprimento de
             obrigações legais.

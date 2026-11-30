@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
@@ -6,10 +6,12 @@ from app.core.pipeline import NOTE_KINDS
 from app.database.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.admin import AdminJobRead, JobResponsibleUpdate, StaffMemberRead
-from app.core.rate_limit import AI_SUMMARY_LIMIT, STAFF_RESUME_UPLOAD_LIMIT, limiter
+from app.core.rate_limit import AI_SUMMARY_LIMIT, PANEL_PREVIEW_LIMIT, STAFF_RESUME_UPLOAD_LIMIT, limiter
 from app.schemas.candidate import ResumeUploadConfirm, ResumeUploadStart, ResumeUploadTicket
 from app.schemas.client_link import ClientLinkCreate, ClientLinkCreated, ClientLinkState, ClientResumeCheck, ClientResumeState
-from app.services import client_link_service, resume_service
+from app.services import ai_resume_service, client_link_service, resume_service
+from app.schemas.ai_resume import AIResumeApprove, AIResumeEdit, AIResumeGenerate, AIResumePreview, AIResumeState
+from app.schemas.pipeline import AISummaryGenerate
 from app.schemas.pipeline import (
     AISummaryApprove,
     AISummaryEdit,
@@ -116,10 +118,50 @@ def save_application_opinion(
 @router.post("/applications/{application_id}/ai-summary/generate", response_model=AISummaryState)
 @limiter.limit(AI_SUMMARY_LIMIT)
 def generate_application_ai_summary(
-    request: Request, application_id: int, db: Session = Depends(get_db), current_user: User = Depends(staff)
+    request: Request,
+    application_id: int,
+    payload: AISummaryGenerate | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(staff),
 ):
-    """A new draft written by AI from the opinion, the profile and the résumé text (without contact data)."""
-    return generate_summary(db, application_for(db, current_user, application_id), current_user)
+    """A new draft written by AI from the opinion, the profile and (unless turned off) the résumé text without contacts."""
+    use_resume = payload.use_resume if payload else True
+    return generate_summary(db, application_for(db, current_user, application_id), current_user, use_resume=use_resume)
+
+
+@router.post("/applications/{application_id}/ai-resume/generate", response_model=AIResumeState)
+@limiter.limit(AI_SUMMARY_LIMIT)
+def generate_application_ai_resume(
+    request: Request, application_id: int, payload: AIResumeGenerate, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """"Versão AK Talent": from the cleaned text, or from the full image when the team confirms sending it."""
+    application = application_for(db, current_user, application_id)
+    return ai_resume_service.generate(db, application, current_user, payload.source, payload.confirm_image_upload)
+
+
+@router.put("/applications/{application_id}/ai-resume", response_model=AIResumeState)
+def edit_application_ai_resume(
+    application_id: int, payload: AIResumeEdit, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    return ai_resume_service.edit(db, application_for(db, current_user, application_id), current_user, payload.content, payload.based_on_version)
+
+
+@router.post("/applications/{application_id}/ai-resume/preview")
+@limiter.limit(PANEL_PREVIEW_LIMIT)
+def preview_application_ai_resume(
+    request: Request, application_id: int, payload: AIResumePreview, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """The PDF of the content being edited, as it would be approved (no AI, nothing saved)."""
+    pdf, pages = ai_resume_service.preview(application_for(db, current_user, application_id), payload.content)
+    return Response(content=pdf, media_type="application/pdf", headers={"X-Page-Count": str(pages), "Cache-Control": "no-store"})
+
+
+@router.post("/applications/{application_id}/ai-resume/approve", response_model=AIResumeState)
+def approve_application_ai_resume(
+    application_id: int, payload: AIResumeApprove, db: Session = Depends(get_db), current_user: User = Depends(staff)
+):
+    """Checks the text for contact data, renders the PDF and makes it the résumé the client sees."""
+    return ai_resume_service.approve(db, application_for(db, current_user, application_id), current_user, payload.based_on_version)
 
 
 @router.put("/applications/{application_id}/ai-summary", response_model=AISummaryState)

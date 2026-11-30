@@ -3,18 +3,26 @@ import { useSaveState } from '../hooks/useSaveState'
 import { checkClientResume, hideResumeFromClient, showOriginalToClient, uploadRedactedResume, type ClientResumeCheck } from '../services/clientLinkService'
 import { formatDateTime } from '../services/pipelineFormat'
 import { RESUME_ACCEPT } from '../services/resumeFile'
-import type { ClientResumeState } from '../types/pipeline'
+import type { AIResumeState, ClientResumeState } from '../types/pipeline'
+import type { ResumeFile } from '../types/user'
+import { AIResumeSection } from './AIResumeSection'
 import { panelButton } from './panelStyles'
 
 interface ClientResumeCardProps {
   applicationId: number
   state: ClientResumeState
   onChange: (state: ClientResumeState) => void
+  candidateName: string
+  originalFile: ResumeFile | null | undefined
+  aiResume: AIResumeState
+  onAIResumeChange: (state: AIResumeState) => void
+  /** The approved "versão AK Talent" became the client's résumé: reload the application. */
+  onAIResumeApproved: () => void
 }
 
 // What the client sees of the résumé on the presentation link. Nothing until the team chooses: the candidate's own
 // file after checking it has no phone, e-mail or address, or a version without contacts attached here.
-export function ClientResumeCard({ applicationId, state, onChange }: ClientResumeCardProps) {
+export function ClientResumeCard({ applicationId, state, onChange, candidateName, originalFile, aiResume, onAIResumeChange, onAIResumeApproved }: ClientResumeCardProps) {
   const [checked, setChecked] = useState(false)
   const action = useSaveState()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -56,6 +64,11 @@ export function ClientResumeCard({ applicationId, state, onChange }: ClientResum
   if (!current) status = { text: 'O cliente não vê o currículo.', tone: 'bg-slate-50 text-ink-700 border-slate-200' }
   else if (!current.valid)
     status = { text: 'O candidato trocou o arquivo depois da conferência. O cliente não vê nada até você conferir de novo.', tone: 'bg-gold-50 text-gold-800 border-gold-100' }
+  else if (current.mode === 'ak')
+    status = {
+      text: `O cliente vê a versão AK Talent (PDF sem contatos), aprovada por ${current.set_by_name ?? 'Equipe AK'} em ${current.set_at ? formatDateTime(current.set_at) : ''}.`,
+      tone: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+    }
   else if (current.mode === 'original')
     status = {
       text: `O cliente vê o currículo enviado (${current.name ?? 'arquivo'}), conferido por ${current.set_by_name ?? 'Equipe AK'} em ${current.set_at ? formatDateTime(current.set_at) : ''}.`,
@@ -73,6 +86,16 @@ export function ClientResumeCard({ applicationId, state, onChange }: ClientResum
       <p className={`rounded-lg border px-3 py-2 text-sm leading-6 ${status.tone}`} role="status">
         {action.state === 'saving' ? 'Salvando…' : status.text}
       </p>
+
+      <AIResumeSection
+        applicationId={applicationId}
+        candidateName={candidateName}
+        originalFile={originalFile}
+        state={aiResume}
+        onChange={onAIResumeChange}
+        onApproved={onAIResumeApproved}
+      />
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-400">Ou use o arquivo</p>
 
       {state.original_available ? (
         <div className="grid gap-2">

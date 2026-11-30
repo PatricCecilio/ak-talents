@@ -269,7 +269,7 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertTrue({"created_by_user_id", "authorization_recorded_at", "anonymized_at"} <= self.columns("candidates"))
         self.assertEqual(self.query("select count(*) from data_deletion_log"), [(0,)])
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
-        self.assertEqual(HEAD_REVISION, "0022_job_filters")
+        self.assertEqual(HEAD_REVISION, "0023_ai_resumes")
         self.assertEqual(self.query("select count(*) from password_reset_tokens"), [(0,)])
         self.assertEqual(self.query("select count(*) from resume_uploads"), [(0,)])
 
@@ -465,6 +465,28 @@ class PanelDataMigrationTestCase(TempSqliteDatabaseTestCase):
         self.assertEqual(
             self.query("select id, location, city, state, pcd, valid_through from jobs order by id"),
             [(1, "Campinas - SP", "Campinas", "SP", 0, None), (2, "Remoto", None, None, 0, None), (3, None, None, None, 0, None)],
+        )
+        self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
+
+
+    def test_database_at_0022_gets_the_ak_resume_table(self) -> None:
+        engine = create_engine(f"sqlite:///{self.db_path.as_posix()}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            connection.execute("drop table application_ai_resumes")
+            connection.execute("create table alembic_version (version_num varchar(32) not null primary key)")
+            connection.execute("insert into alembic_version values ('0022_job_filters')")
+            connection.commit()
+
+        self.assertEqual(migrate_module.migrate(), "upgraded")
+        self.assertEqual(
+            self.columns("application_ai_resumes"),
+            {
+                "id", "application_id", "version", "content", "status", "source", "image_sent", "page_count", "model",
+                "input_tokens", "output_tokens", "created_by_user_id", "created_at", "edited_by_user_id", "edited_at",
+                "approved_by_user_id", "approved_at", "pdf_key",
+            },
         )
         self.assertEqual(self.query("select version_num from alembic_version"), [(HEAD_REVISION,)])
 
